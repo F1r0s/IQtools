@@ -11,16 +11,24 @@ interface VasoGlassPillProps {
   blur?: number;
   dispersion?: number | false;
   specular?: number | false;
+  pressable?: boolean;
+  ripple?: boolean;
+  light?: 'pointer' | 'top' | 'none';
+  outset?: number | { x?: number; y?: number };
 }
 
 export default function VasoGlassPill({
   children,
   className = '',
   radius = 999,
-  depth = 1.15,
-  blur = 1.4,
+  depth = 1.2,
+  blur = 1.25,
   dispersion = 0.45,
-  specular = 0.65,
+  specular = 0.72,
+  pressable = true,
+  ripple = true,
+  light = 'pointer',
+  outset,
 }: VasoGlassPillProps) {
   const [mounted, setMounted] = useState(false);
 
@@ -31,7 +39,7 @@ export default function VasoGlassPill({
   if (!mounted) {
     return (
       <div
-        className={`inline-flex items-center border border-white/45 bg-white/20 backdrop-blur-md ${className}`}
+        className={`inline-flex items-center overflow-hidden bg-white/15 backdrop-blur-md ${className}`}
         style={{ borderRadius: radius }}
       >
         {children}
@@ -46,7 +54,12 @@ export default function VasoGlassPill({
       blur={blur}
       dispersion={dispersion}
       specular={specular}
-      className={`inline-flex items-center border border-white/50 bg-white/15 ${className}`}
+      pressable={pressable}
+      ripple={ripple}
+      light={light === 'pointer' ? 'pointer' : undefined}
+      outset={outset}
+      className={`inline-flex items-center ${className}`}
+      style={{ borderRadius: radius }}
     >
       {children}
     </Vaso>
