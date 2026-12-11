@@ -2,9 +2,9 @@
 @import "tw-animate-css";
 
 @theme inline {
-  --font-serif: var(--font-source-serif), Georgia, "Times New Roman", serif;
-  --font-sans: var(--font-ibm-plex-sans), -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-mono: var(--font-ibm-plex-mono), ui-monospace, SFMono-Regular, monospace;
+  --font-serif: "Source Serif 4", Georgia, "Times New Roman", serif;
+  --font-sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
 
   /* Strict 2-Color Sky Blue & White Editorial System */
   --color-ivory: #FFFFFF;
@@ -24,7 +24,7 @@
   html {
     background-color: #FFFFFF;
     color: #0F172A;
-    font-family: var(--font-ibm-plex-sans), -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }
