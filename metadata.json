@@ -1,0 +1,6 @@
+{
+  "name": "IQTools",
+  "description": "Independent 2027 reviews, benchmarks, and monetization guides for AI automation, web hosting, and CPA networks.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

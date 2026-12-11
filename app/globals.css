@@ -1,0 +1,81 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@theme inline {
+  --font-serif: var(--font-source-serif), Georgia, "Times New Roman", serif;
+  --font-sans: var(--font-ibm-plex-sans), -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: var(--font-ibm-plex-mono), ui-monospace, SFMono-Regular, monospace;
+
+  /* Strict 2-Color Sky Blue & White Editorial System */
+  --color-ivory: #FFFFFF;
+  --color-limestone: #F4F8FB;
+  --color-stone-rule: #D6E3EE;
+  --color-ink: #0F172A;
+  --color-ink-muted: #475569;
+  --color-sky-jersey: #6EB5E5;
+  --color-sky-light: #99D0F2;
+  --color-sky-soft: #EAF5FC;
+  --color-sky-border: #569ED0;
+  --color-forest: #1D5F8A;
+  --color-forest-hover: #154A6D;
+}
+
+@layer base {
+  html {
+    background-color: #FFFFFF;
+    color: #0F172A;
+    font-family: var(--font-ibm-plex-sans), -apple-system, BlinkMacSystemFont, sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  body {
+    background-color: #FFFFFF;
+    color: #0F172A;
+    min-height: 100vh;
+  }
+
+  a:focus-visible,
+  button:focus-visible,
+  input:focus-visible,
+  textarea:focus-visible,
+  select:focus-visible {
+    outline: 2px solid #1D5F8A;
+    outline-offset: 2px;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.bg-sky-jersey-gradient {
+  background: linear-gradient(135deg, #5BA8DF 0%, #6EB5E5 52%, #8ECAF0 100%);
+}
+
+.bg-sky-banner-gradient {
+  background: linear-gradient(180deg, #E8F4FC 0%, #F7FBFE 100%);
+}
+
+.hover-underline-white {
+  position: relative;
+  display: inline-block;
+  background-image: linear-gradient(#FFFFFF, #FFFFFF);
+  background-position: 0% 100%;
+  background-repeat: no-repeat;
+  background-size: 0% 2px;
+  transition: background-size 240ms cubic-bezier(0.22, 1, 0.36, 1);
+  padding-bottom: 2px;
+}
+
+.hover-underline-white:hover,
+.hover-underline-white:focus-visible,
+.group:hover .hover-underline-white {
+  background-size: 100% 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hover-underline-white {
+    transition: none;
+  }
+}
