@@ -7,8 +7,11 @@ import {
 } from '@/lib/editorial-data';
 
 export type BlockLayoutTemplate =
-  | 'editorial-hero'
-  | 'featured-split'
+  | 'top-stories-hero'
+  | 'trending-strip'
+  | 'featured-series'
+  | 'mission-split'
+  | 'category-spotlight'
   | 'three-column-grid'
   | 'benchmark-matrix'
   | 'newsletter-banner';
@@ -45,7 +48,7 @@ export interface HomepageBlock {
   styles: BlockStyleConfig;
 }
 
-export const LOCAL_LAYOUT_STORAGE_KEY = 'iqtools_homepage_layout_v1';
+export const LOCAL_LAYOUT_STORAGE_KEY = 'iqtools_homepage_layout_v2';
 
 export const MAN_CITY_SKY_GRADIENT =
   'linear-gradient(135deg, #3898EC 0%, #6CABDD 54%, #8ECAF0 100%)';
@@ -65,39 +68,60 @@ export const LAYOUT_PRESETS: {
   description: string;
 }[] = [
   {
-    id: 'editorial-hero',
-    name: 'Layout 1 — Editorial Hero Grid',
-    badge: '3-Column',
+    id: 'top-stories-hero',
+    name: 'Top Stories + Latest Sidebar',
+    badge: 'Hero Grid',
     description:
-      'Left recent guides list + center featured audit with image & stats + right Top 2027 Picks.',
+      'Lifehacker-style 1 large hero + 2 medium cards on the left, paired with a clean LATEST thumbnail feed on the right.',
   },
   {
-    id: 'featured-split',
-    name: 'Layout 2 — Featured + Stacked List',
-    badge: '2-Column Split',
+    id: 'trending-strip',
+    name: 'Trending Now Strip',
+    badge: '5-Col Row',
     description:
-      'Large highlighted banner card on the left + 3 stacked compact article rows on the right.',
+      'Crisp 5-column horizontal strip of trending articles with thumbnails, tags, and authors.',
+  },
+  {
+    id: 'featured-series',
+    name: 'Featured Series Showcase',
+    badge: '2+3 Grid',
+    description:
+      'Wide lead story + companion card on top, followed by 3 equal featured cards underneath.',
+  },
+  {
+    id: 'mission-split',
+    name: 'Mission & Editorial Trust Box',
+    badge: 'E-E-A-T Box',
+    description:
+      'Clean bordered 2-column Our Mission & Our Team box for AdSense & affiliate authority.',
+  },
+  {
+    id: 'category-spotlight',
+    name: 'Category Spotlight Split',
+    badge: '1 Big + 4 Rows',
+    description:
+      'Lifehacker-style big featured story on the left + 4 compact thumbnail-left stories on the right.',
   },
   {
     id: 'three-column-grid',
-    name: 'Layout 3 — 3-Column Card Grid',
+    name: '3-Column Card Grid',
     badge: '3 Cards',
     description:
-      'Clean 3-column horizontal grid of equal-sized cards with badges and excerpts.',
+      'Clean 3-column horizontal grid of equal-sized cards with images, tags, and excerpts.',
   },
   {
     id: 'benchmark-matrix',
-    name: 'Layout 4 — Benchmark Data Matrix',
+    name: 'Live Benchmark Data Matrix',
     badge: '3×2 Matrix',
     description:
-      'Minimalist bordered cards showing tool names, pricing/payouts, and live specs.',
+      'Minimalist bordered cards displaying verified 2027 pricing, hosting speed, and CPA payouts.',
   },
   {
     id: 'newsletter-banner',
-    name: 'Bonus — Newsletter Dispatch Strip',
-    badge: 'Banner',
+    name: 'Newsletter Dispatch Strip',
+    badge: 'Sky Banner',
     description:
-      'Full-width email capture strip with topic badges and Liquid Glass subscribe button.',
+      'Full-width Man City sky-blue newsletter signup strip with topic badges and Liquid Glass button.',
   },
 ];
 
@@ -109,7 +133,7 @@ export const GOOGLE_ICON_OPTIONS: { name: string; label: string }[] = [
   { name: 'cloud', label: 'Cloud Stack' },
   { name: 'auto_awesome', label: 'AI Spark' },
   { name: 'bolt', label: 'Automation' },
-  { name: 'trending_up', label: 'Growth' },
+  { name: 'trending_up', label: 'Trending' },
   { name: 'table_chart', label: 'Benchmarks' },
   { name: 'verified', label: 'Verified Audit' },
   { name: 'mail', label: 'Newsletter' },
@@ -117,12 +141,11 @@ export const GOOGLE_ICON_OPTIONS: { name: string; label: string }[] = [
 ];
 
 export const HEADER_BG_PRESETS: { label: string; value: string }[] = [
+  { label: 'Clean Hairline (Transparent)', value: 'transparent' },
   { label: 'Man City Sky Gradient', value: MAN_CITY_SKY_GRADIENT },
   { label: 'Vibrant Sky (#3898EC)', value: '#3898EC' },
   { label: 'Soft Ice (#EAF5FC)', value: '#EAF5FC' },
-  { label: 'Light Gray (#F4F8FB)', value: '#F4F8FB' },
   { label: 'Dark Slate (#0F172A)', value: '#0F172A' },
-  { label: 'Transparent', value: 'transparent' },
 ];
 
 export const STYLE_THEME_PRESETS: {
@@ -130,7 +153,17 @@ export const STYLE_THEME_PRESETS: {
   styles: BlockStyleConfig;
 }[] = [
   {
-    name: 'Man City Sky',
+    name: 'Lifehacker Sky',
+    styles: {
+      headerBg: 'transparent',
+      containerBg: '#FFFFFF',
+      titleColor: '#0F172A',
+      bodyColor: '#475569',
+      accentColor: '#3898EC',
+    },
+  },
+  {
+    name: 'Man City Banner',
     styles: {
       headerBg: MAN_CITY_SKY_GRADIENT,
       containerBg: '#FFFFFF',
@@ -140,20 +173,10 @@ export const STYLE_THEME_PRESETS: {
     },
   },
   {
-    name: 'Crisp White',
+    name: 'Soft Ice Tint',
     styles: {
-      headerBg: '#FFFFFF',
-      containerBg: '#FFFFFF',
-      titleColor: '#0F172A',
-      bodyColor: '#475569',
-      accentColor: '#3898EC',
-    },
-  },
-  {
-    name: 'Soft Ice Blue',
-    styles: {
-      headerBg: '#EAF5FC',
-      containerBg: '#F7FBFE',
+      headerBg: 'transparent',
+      containerBg: '#F4F9FD',
       titleColor: '#0F172A',
       bodyColor: '#475569',
       accentColor: '#1D5F8A',
@@ -163,7 +186,7 @@ export const STYLE_THEME_PRESETS: {
     name: 'Dark Executive',
     styles: {
       headerBg: '#0F172A',
-      containerBg: '#111827',
+      containerBg: '#0F172A',
       titleColor: '#FFFFFF',
       bodyColor: '#CBD5E1',
       accentColor: '#6CABDD',
@@ -173,10 +196,10 @@ export const STYLE_THEME_PRESETS: {
 
 export const DEFAULT_HOMEPAGE_BLOCKS: HomepageBlock[] = [
   {
-    id: 'block-hero',
-    layout: 'editorial-hero',
-    title: 'Latest 2027 Guides',
-    subtitle: 'Primary-source AI workflow, web hosting, and CPA payout benchmarks.',
+    id: 'block-top-stories',
+    layout: 'top-stories-hero',
+    title: 'Top Stories',
+    subtitle: 'Latest',
     category: 'Latest 2027 Guides',
     icon: 'auto_awesome',
     alignment: 'split',
@@ -184,8 +207,141 @@ export const DEFAULT_HOMEPAGE_BLOCKS: HomepageBlock[] = [
     visible: true,
     anchor: 'top',
     styles: {
-      headerBg: MAN_CITY_SKY_GRADIENT,
+      headerBg: 'transparent',
       containerBg: '#FFFFFF',
+      titleColor: '#0F172A',
+      bodyColor: '#475569',
+      accentColor: '#3898EC',
+    },
+  },
+  {
+    id: 'block-trending',
+    layout: 'trending-strip',
+    title: 'Trending Now',
+    subtitle: 'Most-read 2027 AI, hosting, and monetization guides this week.',
+    category: 'All',
+    icon: 'trending_up',
+    alignment: 'split',
+    spacing: 'compact',
+    visible: true,
+    anchor: 'trending',
+    styles: {
+      headerBg: 'transparent',
+      containerBg: '#FFFFFF',
+      titleColor: '#0F172A',
+      bodyColor: '#475569',
+      accentColor: '#3898EC',
+    },
+  },
+  {
+    id: 'block-featured-series',
+    layout: 'featured-series',
+    title: 'Featured: The 2027 AI & Monetization Playbook',
+    subtitle: 'Hand-picked guides to automate workflows and scale affiliate revenue.',
+    category: 'All',
+    icon: 'rocket_launch',
+    alignment: 'split',
+    spacing: 'standard',
+    visible: true,
+    anchor: 'featured',
+    styles: {
+      headerBg: 'transparent',
+      containerBg: '#FFFFFF',
+      titleColor: '#0F172A',
+      bodyColor: '#475569',
+      accentColor: '#3898EC',
+    },
+  },
+  {
+    id: 'block-mission',
+    layout: 'mission-split',
+    title: 'Our Mission',
+    subtitle: 'Our Editorial Desk',
+    category: 'All',
+    icon: 'verified',
+    alignment: 'left',
+    spacing: 'compact',
+    visible: true,
+    anchor: 'mission',
+    styles: {
+      headerBg: 'transparent',
+      containerBg: '#FFFFFF',
+      titleColor: '#0F172A',
+      bodyColor: '#475569',
+      accentColor: '#3898EC',
+    },
+  },
+  {
+    id: 'block-ai-automation',
+    layout: 'category-spotlight',
+    title: 'AI & Automation',
+    subtitle: 'Tested workflow engines, AI agents, and cost-per-run benchmarks.',
+    category: 'AI & Automation',
+    icon: 'smart_toy',
+    alignment: 'split',
+    spacing: 'standard',
+    visible: true,
+    anchor: 'ai-automation',
+    styles: {
+      headerBg: 'transparent',
+      containerBg: '#FFFFFF',
+      titleColor: '#0F172A',
+      bodyColor: '#475569',
+      accentColor: '#3898EC',
+    },
+  },
+  {
+    id: 'block-hosting-2027',
+    layout: 'category-spotlight',
+    title: 'Best Hosting in 2027',
+    subtitle: 'Independent TTFB tests, uptime audits, and real renewal pricing.',
+    category: 'Best Hosting in 2027',
+    icon: 'dns',
+    alignment: 'split',
+    spacing: 'standard',
+    visible: true,
+    anchor: 'hosting',
+    styles: {
+      headerBg: 'transparent',
+      containerBg: '#FFFFFF',
+      titleColor: '#0F172A',
+      bodyColor: '#475569',
+      accentColor: '#3898EC',
+    },
+  },
+  {
+    id: 'block-make-money',
+    layout: 'category-spotlight',
+    title: 'Make Money & CPA Networks',
+    subtitle: 'Verified weekly payout proofs, approval tips, and high-RPM stacks.',
+    category: 'Make Money & CPA Networks',
+    icon: 'payments',
+    alignment: 'split',
+    spacing: 'standard',
+    visible: true,
+    anchor: 'make-money',
+    styles: {
+      headerBg: 'transparent',
+      containerBg: '#FFFFFF',
+      titleColor: '#0F172A',
+      bodyColor: '#475569',
+      accentColor: '#3898EC',
+    },
+  },
+  {
+    id: 'block-benchmarks',
+    layout: 'benchmark-matrix',
+    title: '2027 Live Benchmark & Payout Snapshot',
+    subtitle: 'Verified pricing, hosting costs, and CPA network thresholds.',
+    category: 'All',
+    icon: 'table_chart',
+    alignment: 'split',
+    spacing: 'standard',
+    visible: true,
+    anchor: 'benchmarks-snapshot',
+    styles: {
+      headerBg: 'transparent',
+      containerBg: '#F7FBFE',
       titleColor: '#0F172A',
       bodyColor: '#475569',
       accentColor: '#1D5F8A',
@@ -211,86 +367,6 @@ export const DEFAULT_HOMEPAGE_BLOCKS: HomepageBlock[] = [
       accentColor: '#3898EC',
     },
   },
-  {
-    id: 'block-ai-automation',
-    layout: 'featured-split',
-    title: 'AI & Automation',
-    subtitle:
-      'Tested workflow engines, AI agents, and cost-per-run benchmarks for 2027 builders.',
-    category: 'AI & Automation',
-    icon: 'smart_toy',
-    alignment: 'left',
-    spacing: 'standard',
-    visible: true,
-    anchor: 'ai-automation',
-    styles: {
-      headerBg: MAN_CITY_SKY_GRADIENT,
-      containerBg: '#FFFFFF',
-      titleColor: '#FFFFFF',
-      bodyColor: '#475569',
-      accentColor: '#1D5F8A',
-    },
-  },
-  {
-    id: 'block-hosting-2027',
-    layout: 'three-column-grid',
-    title: 'Best Hosting in 2027',
-    subtitle:
-      'Independent uptime, Core Web Vitals, and real renewal-price audits for modern websites.',
-    category: 'Best Hosting in 2027',
-    icon: 'dns',
-    alignment: 'left',
-    spacing: 'standard',
-    visible: true,
-    anchor: 'hosting',
-    styles: {
-      headerBg: MAN_CITY_SKY_GRADIENT,
-      containerBg: '#FFFFFF',
-      titleColor: '#FFFFFF',
-      bodyColor: '#475569',
-      accentColor: '#1D5F8A',
-    },
-  },
-  {
-    id: 'block-make-money',
-    layout: 'featured-split',
-    title: 'Make Money & CPA Networks',
-    subtitle:
-      'Verified payout proofs, approval guides, and recurring affiliate strategies built for 2027.',
-    category: 'Make Money & CPA Networks',
-    icon: 'payments',
-    alignment: 'left',
-    spacing: 'standard',
-    visible: true,
-    anchor: 'make-money',
-    styles: {
-      headerBg: MAN_CITY_SKY_GRADIENT,
-      containerBg: '#FFFFFF',
-      titleColor: '#FFFFFF',
-      bodyColor: '#475569',
-      accentColor: '#1D5F8A',
-    },
-  },
-  {
-    id: 'block-benchmarks',
-    layout: 'benchmark-matrix',
-    title: '2027 Live Benchmark & Payout Snapshot',
-    subtitle:
-      'Verified pricing, hosting costs, and CPA network thresholds updated directly from the IQTools desk.',
-    category: 'All',
-    icon: 'table_chart',
-    alignment: 'left',
-    spacing: 'standard',
-    visible: true,
-    anchor: 'benchmarks-snapshot',
-    styles: {
-      headerBg: 'transparent',
-      containerBg: '#FFFFFF',
-      titleColor: '#0F172A',
-      bodyColor: '#475569',
-      accentColor: '#1D5F8A',
-    },
-  },
 ];
 
 export function cloneDefaultBlocks(): HomepageBlock[] {
@@ -301,7 +377,7 @@ export function cloneDefaultBlocks(): HomepageBlock[] {
 }
 
 export function createNewHomepageBlock(
-  layout: BlockLayoutTemplate = 'three-column-grid',
+  layout: BlockLayoutTemplate = 'category-spotlight',
   category: BlockTargetCategory = 'AI & Automation'
 ): HomepageBlock {
   const suffix = Math.random().toString(36).slice(2, 7);
@@ -313,26 +389,32 @@ export function createNewHomepageBlock(
     All: 'trending_up',
   };
 
+  const isNewsletter = layout === 'newsletter-banner';
+
   return {
     id: `block-${suffix}`,
     layout,
-    title: category === 'All' ? 'Featured 2027 IQTools Picks' : category,
-    subtitle: 'Customizable editorial block powered by the IQTools Page Builder.',
+    title:
+      layout === 'mission-split'
+        ? 'Our Mission'
+        : category === 'All'
+          ? 'Featured 2027 Picks'
+          : category,
+    subtitle:
+      layout === 'mission-split'
+        ? 'Our Team'
+        : 'Organized editorial block customizable from the IQTools WordPress Admin.',
     category,
-    icon: layout === 'newsletter-banner' ? 'mail' : iconByCategory[category],
-    alignment: layout === 'newsletter-banner' ? 'center' : 'left',
+    icon: isNewsletter ? 'mail' : iconByCategory[category],
+    alignment: isNewsletter ? 'center' : 'split',
     spacing: 'standard',
     visible: true,
     styles: {
-      headerBg:
-        layout === 'benchmark-matrix' ? 'transparent' : MAN_CITY_SKY_GRADIENT,
+      headerBg: isNewsletter ? MAN_CITY_SKY_GRADIENT : 'transparent',
       containerBg: '#FFFFFF',
-      titleColor:
-        layout === 'benchmark-matrix' || layout === 'editorial-hero'
-          ? '#0F172A'
-          : '#FFFFFF',
-      bodyColor: layout === 'newsletter-banner' ? '#F0F8FF' : '#475569',
-      accentColor: '#1D5F8A',
+      titleColor: isNewsletter ? '#FFFFFF' : '#0F172A',
+      bodyColor: isNewsletter ? '#F0F8FF' : '#475569',
+      accentColor: '#3898EC',
     },
   };
 }
@@ -345,25 +427,20 @@ export function resolveCategoryCards(category: BlockTargetCategory): {
     const found = CATEGORY_SHOWCASES.find((s) => s.id === 'ai-automation');
     if (found) return { lead: found.lead, items: found.items };
   }
-
   if (category === 'Best Hosting in 2027') {
     const found = CATEGORY_SHOWCASES.find((s) => s.id === 'hosting-2027');
     if (found) return { lead: found.lead, items: found.items };
   }
-
   if (category === 'Make Money & CPA Networks') {
     const found = CATEGORY_SHOWCASES.find((s) => s.id === 'make-money-cpa');
     if (found) return { lead: found.lead, items: found.items };
   }
-
   if (category === 'Latest 2027 Guides') {
     return {
       lead: LATEST_BRIEFINGS[0],
       items: LATEST_BRIEFINGS.slice(1),
     };
   }
-
-  // 'All' — curated cross-category mix
   const allLeads = CATEGORY_SHOWCASES.map((s) => s.lead);
   return {
     lead: allLeads[0] ?? LATEST_BRIEFINGS[0],
@@ -382,7 +459,6 @@ export function resolveCategoryBenchmarks(
   if (category === 'All' || category === 'Latest 2027 Guides') {
     return benchmarks;
   }
-
   if (category === 'AI & Automation') {
     const matches = benchmarks.filter(
       (b) =>
@@ -392,14 +468,12 @@ export function resolveCategoryBenchmarks(
     );
     return matches.length > 0 ? matches : benchmarks;
   }
-
   if (category === 'Best Hosting in 2027') {
     const matches = benchmarks.filter((b) =>
       b.category.toLowerCase().includes('host')
     );
     return matches.length > 0 ? matches : benchmarks;
   }
-
   if (category === 'Make Money & CPA Networks') {
     const matches = benchmarks.filter(
       (b) =>
@@ -410,17 +484,24 @@ export function resolveCategoryBenchmarks(
     );
     return matches.length > 0 ? matches : benchmarks;
   }
-
   return benchmarks;
 }
 
 const VALID_LAYOUTS = new Set<BlockLayoutTemplate>([
-  'editorial-hero',
-  'featured-split',
+  'top-stories-hero',
+  'trending-strip',
+  'featured-series',
+  'mission-split',
+  'category-spotlight',
   'three-column-grid',
   'benchmark-matrix',
   'newsletter-banner',
 ]);
+
+const LEGACY_LAYOUT_MAP: Record<string, BlockLayoutTemplate> = {
+  'editorial-hero': 'top-stories-hero',
+  'featured-split': 'category-spotlight',
+};
 
 const VALID_CATEGORIES = new Set<BlockTargetCategory>(CATEGORY_OPTIONS);
 const VALID_ALIGNMENTS = new Set<BlockAlignment>(['left', 'center', 'split']);
@@ -449,9 +530,11 @@ export function sanitizeHomepageBlocks(input: unknown): HomepageBlock[] | null {
     const raw = input[i] as Partial<HomepageBlock> | null;
     if (!raw || typeof raw !== 'object') return null;
 
-    const layout = VALID_LAYOUTS.has(raw.layout as BlockLayoutTemplate)
-      ? (raw.layout as BlockLayoutTemplate)
-      : 'three-column-grid';
+    const rawLayoutStr = typeof raw.layout === 'string' ? raw.layout : '';
+    const mappedLayout = LEGACY_LAYOUT_MAP[rawLayoutStr] ?? rawLayoutStr;
+    const layout = VALID_LAYOUTS.has(mappedLayout as BlockLayoutTemplate)
+      ? (mappedLayout as BlockLayoutTemplate)
+      : 'category-spotlight';
 
     const category = VALID_CATEGORIES.has(raw.category as BlockTargetCategory)
       ? (raw.category as BlockTargetCategory)
@@ -459,7 +542,7 @@ export function sanitizeHomepageBlocks(input: unknown): HomepageBlock[] | null {
 
     const alignment = VALID_ALIGNMENTS.has(raw.alignment as BlockAlignment)
       ? (raw.alignment as BlockAlignment)
-      : 'left';
+      : 'split';
 
     const spacing = VALID_SPACINGS.has(raw.spacing as BlockSpacing)
       ? (raw.spacing as BlockSpacing)
@@ -497,19 +580,19 @@ export function sanitizeHomepageBlocks(input: unknown): HomepageBlock[] | null {
     const styles: BlockStyleConfig = {
       headerBg: isSafeCssColorOrGradient(rawStyles.headerBg)
         ? rawStyles.headerBg.trim()
-        : MAN_CITY_SKY_GRADIENT,
+        : 'transparent',
       containerBg: isSafeCssColorOrGradient(rawStyles.containerBg)
         ? rawStyles.containerBg.trim()
         : '#FFFFFF',
       titleColor: isSafeCssColorOrGradient(rawStyles.titleColor)
         ? rawStyles.titleColor.trim()
-        : '#FFFFFF',
+        : '#0F172A',
       bodyColor: isSafeCssColorOrGradient(rawStyles.bodyColor)
         ? rawStyles.bodyColor.trim()
         : '#475569',
       accentColor: isSafeCssColorOrGradient(rawStyles.accentColor)
         ? rawStyles.accentColor.trim()
-        : '#1D5F8A',
+        : '#3898EC',
     };
 
     sanitized.push({

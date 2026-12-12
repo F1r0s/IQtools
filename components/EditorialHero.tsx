@@ -1,11 +1,11 @@
 import DynamicHomepageRenderer from '@/components/DynamicHomepageRenderer';
-import { LATEST_BRIEFINGS, TOP_2027_PICKS } from '@/lib/editorial-data';
 import {
   getBenchmarks,
   getLeadEvaluation,
   getSiteConfig,
 } from '@/lib/editorial-store';
 import { getHomepageLayout } from '@/lib/homepage-layout-store';
+import { DEFAULT_EDITORIAL_POSTS } from '@/lib/posts-schema';
 
 export default function EditorialHero() {
   const blocks = getHomepageLayout();
@@ -19,8 +19,7 @@ export default function EditorialHero() {
       lead={lead}
       benchmarks={benchmarks}
       siteConfig={siteConfig}
-      latestBriefings={LATEST_BRIEFINGS}
-      topPicks={TOP_2027_PICKS}
+      posts={DEFAULT_EDITORIAL_POSTS}
     />
   );
 }

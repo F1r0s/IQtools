@@ -4,11 +4,16 @@ import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowUpRight,
+  Check,
+  Download,
   KeyRound,
   LogOut,
-  Shield,
+  Plus,
+  Trash2,
 } from 'lucide-react';
 import AdminPageBuilder from '@/components/AdminPageBuilder';
+import MaterialIcon from '@/components/MaterialIcon';
+import WpAdminPostsManager from '@/components/WpAdminPostsManager';
 import {
   COMMERCIAL_INDEX_BENCHMARKS,
   LEAD_EVALUATION,
@@ -23,8 +28,27 @@ import {
   sanitizeHomepageBlocks,
   type HomepageBlock,
 } from '@/lib/homepage-layout-schema';
+import {
+  LOCAL_POSTS_STORAGE_KEY,
+  cloneDefaultPosts,
+  sanitizePosts,
+  type EditorialPost,
+} from '@/lib/posts-schema';
 
-type AuthMode = 'loading' | 'setup' | 'claimed' | 'env' | 'static-setup' | 'static-login';
+type AuthMode =
+  | 'loading'
+  | 'setup'
+  | 'claimed'
+  | 'env'
+  | 'static-setup'
+  | 'static-login';
+
+type WpSection =
+  | 'dashboard'
+  | 'posts'
+  | 'builder'
+  | 'benchmarks'
+  | 'settings';
 
 const STATIC_ADMIN_KEY = 'iqtools_static_admin_v1';
 
@@ -41,29 +65,49 @@ async function sha256Hex(input: string): Promise<string> {
     .join('');
 }
 
-function loadStaticBlocks(): HomepageBlock[] {
+function loadLocalBlocks(): HomepageBlock[] {
   try {
     const raw = window.localStorage.getItem(LOCAL_LAYOUT_STORAGE_KEY);
     if (!raw) return cloneDefaultBlocks();
-    const parsed = sanitizeHomepageBlocks(JSON.parse(raw));
-    return parsed ?? cloneDefaultBlocks();
+    return sanitizeHomepageBlocks(JSON.parse(raw)) ?? cloneDefaultBlocks();
   } catch {
     return cloneDefaultBlocks();
   }
 }
+
+function loadLocalPosts(): EditorialPost[] {
+  try {
+    const raw = window.localStorage.getItem(LOCAL_POSTS_STORAGE_KEY);
+    if (!raw) return cloneDefaultPosts();
+    return sanitizePosts(JSON.parse(raw)) ?? cloneDefaultPosts();
+  } catch {
+    return cloneDefaultPosts();
+  }
+}
+
+const WP_SIDEBAR_ITEMS: { id: WpSection; label: string; icon: string }[] = [
+  { id: 'dashboard', label: 'Dashboard', icon: 'dashboard' },
+  { id: 'posts', label: 'Posts', icon: 'article' },
+  { id: 'builder', label: 'Page Builder', icon: 'dashboard_customize' },
+  { id: 'benchmarks', label: 'Benchmarks', icon: 'table_chart' },
+  { id: 'settings', label: 'Settings', icon: 'settings' },
+];
 
 export default function AdminWorkspaceClient() {
   const [authMode, setAuthMode] = useState<AuthMode>('loading');
   const [storageMode, setStorageMode] = useState<'server' | 'static'>('static');
   const [token, setToken] = useState<string | null>(null);
   const [activeUser, setActiveUser] = useState<string | null>(null);
+  const [section, setSection] = useState<WpSection>('builder');
 
+  // Auth form fields
   const [usernameInput, setUsernameInput] = useState('');
   const [passwordInput, setPasswordInput] = useState('');
   const [confirmPasswordInput, setConfirmPasswordInput] = useState('');
   const [authError, setAuthError] = useState<string | null>(null);
   const [authBusy, setAuthBusy] = useState(false);
 
+  // CMS Data state
   const [benchmarks, setBenchmarks] = useState<BenchmarkRow[]>(
     COMMERCIAL_INDEX_BENCHMARKS
   );
@@ -76,6 +120,21 @@ export default function AdminWorkspaceClient() {
   const [layoutBlocks, setLayoutBlocks] = useState<HomepageBlock[]>(() =>
     cloneDefaultBlocks()
   );
+  const [posts, setPosts] = useState<EditorialPost[]>(() => cloneDefaultPosts());
+
+  // Benchmark quick-add form
+  const [toolName, setToolName] = useState('');
+  const [bmCategory, setBmCategory] = useState('AI & Automation');
+  const [tierLabel, setTierLabel] = useState('');
+  const [monthlyCostUsd, setMonthlyCostUsd] = useState('');
+  const [costPer10kOps, setCostPer10kOps] = useState('');
+  const [officialUrl, setOfficialUrl] = useState('');
+  const [auditVerdict, setAuditVerdict] = useState('');
+  const [isAffiliatePartner, setIsAffiliatePartner] = useState(true);
+  const [bmNotice, setBmNotice] = useState<string | null>(null);
+
+  // Settings notice
+  const [settingsNotice, setSettingsNotice] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -84,7 +143,9 @@ export default function AdminWorkspaceClient() {
       try {
         const res = await fetch('/api/admin/auth', { cache: 'no-store' });
         if (res.ok) {
-          const data = (await res.json()) as { mode?: 'setup' | 'claimed' | 'env' };
+          const data = (await res.json()) as {
+            mode?: 'setup' | 'claimed' | 'env';
+          };
           if (active && data.mode) {
             setStorageMode('server');
             setAuthMode(data.mode);
@@ -111,7 +172,14 @@ export default function AdminWorkspaceClient() {
     };
   }, []);
 
-  async function loadServerData(bearerToken: string) {
+  async function hydrateWorkspace(bearerToken: string, mode: 'server' | 'static') {
+    setPosts(loadLocalPosts());
+
+    if (mode === 'static') {
+      setLayoutBlocks(loadLocalBlocks());
+      return;
+    }
+
     try {
       const contentRes = await fetch('/api/admin/content', {
         headers: { Authorization: `Bearer ${bearerToken}` },
@@ -142,9 +210,9 @@ export default function AdminWorkspaceClient() {
         }
       }
     } catch {
-      // Fallback cleanly to local blocks
+      // Fall back to local layout blocks
     }
-    setLayoutBlocks(loadStaticBlocks());
+    setLayoutBlocks(loadLocalBlocks());
   }
 
   async function handleSetupSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -190,7 +258,7 @@ export default function AdminWorkspaceClient() {
         setActiveUser(data.username);
         setPasswordInput('');
         setConfirmPasswordInput('');
-        await loadServerData(data.token);
+        await hydrateWorkspace(data.token, 'server');
       } else {
         const passwordHash = await sha256Hex(`${cleanUser}:${passwordInput}`);
         const record: StaticAdminRecord = {
@@ -203,7 +271,7 @@ export default function AdminWorkspaceClient() {
         setActiveUser(cleanUser);
         setPasswordInput('');
         setConfirmPasswordInput('');
-        setLayoutBlocks(loadStaticBlocks());
+        await hydrateWorkspace('static-session', 'static');
       }
     } catch {
       setAuthError('Unable to initialize admin credentials.');
@@ -240,7 +308,7 @@ export default function AdminWorkspaceClient() {
         setToken(data.token);
         setActiveUser(data.username);
         setPasswordInput('');
-        await loadServerData(data.token);
+        await hydrateWorkspace(data.token, 'server');
       } else {
         const raw = window.localStorage.getItem(STATIC_ADMIN_KEY);
         if (!raw) {
@@ -260,7 +328,7 @@ export default function AdminWorkspaceClient() {
         setToken('static-session');
         setActiveUser(saved.username);
         setPasswordInput('');
-        setLayoutBlocks(loadStaticBlocks());
+        await hydrateWorkspace('static-session', 'static');
       }
     } catch {
       setAuthError('Authentication failed.');
@@ -269,186 +337,670 @@ export default function AdminWorkspaceClient() {
     }
   }
 
-  function handleSignOut() {
-    setToken(null);
-    setActiveUser(null);
+  async function handleAddBenchmark(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBmNotice(null);
+
+    const newRow: BenchmarkRow = {
+      id: `bench-${Math.random().toString(36).slice(2, 8)}`,
+      toolName: toolName.trim(),
+      category: bmCategory,
+      tierLabel: tierLabel.trim() || 'Standard',
+      monthlyCostUsd: monthlyCostUsd.trim() || '$0.00',
+      costPer10kOps: costPer10kOps.trim() || 'Flat Tier',
+      selfHostOption: 'No',
+      verifiedDate: new Date().toISOString().slice(0, 10),
+      auditVerdict: auditVerdict.trim(),
+      officialUrl: officialUrl.trim() || 'https://iqtools.com',
+      isAffiliatePartner,
+    };
+
+    if (storageMode === 'server' && token) {
+      try {
+        const res = await fetch('/api/admin/benchmarks', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify(newRow),
+        });
+        if (res.ok) {
+          const data = (await res.json()) as { benchmark?: BenchmarkRow };
+          if (data.benchmark) {
+            setBenchmarks((prev) => [data.benchmark!, ...prev]);
+          }
+        }
+      } catch {
+        setBenchmarks((prev) => [newRow, ...prev]);
+      }
+    } else {
+      setBenchmarks((prev) => [newRow, ...prev]);
+    }
+
+    setToolName('');
+    setTierLabel('');
+    setMonthlyCostUsd('');
+    setCostPer10kOps('');
+    setOfficialUrl('');
+    setAuditVerdict('');
+    setBmNotice(`Added "${newRow.toolName}" to the 2027 benchmark matrix.`);
+  }
+
+  async function handleDeleteBenchmark(id: string) {
+    if (storageMode === 'server' && token) {
+      try {
+        await fetch(`/api/admin/benchmarks/${encodeURIComponent(id)}`, {
+          method: 'DELETE',
+          headers: { Authorization: `Bearer ${token}` },
+        });
+      } catch {
+        // Ignore network errors
+      }
+    }
+    setBenchmarks((prev) => prev.filter((item) => item.id !== id));
+    setBmNotice('Removed benchmark record.');
+  }
+
+  function handleExportBackup() {
+    const bundle = {
+      exportedAt: new Date().toISOString(),
+      siteConfig,
+      blocks: layoutBlocks,
+      posts,
+      benchmarks,
+    };
+    const blob = new Blob([JSON.stringify(bundle, null, 2)], {
+      type: 'application/json',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'iqtools-wp-backup.json';
+    link.click();
+    URL.revokeObjectURL(url);
+    setSettingsNotice('Downloaded iqtools-wp-backup.json.');
   }
 
   if (authMode === 'loading') {
     return (
-      <div className="border border-stone-rule bg-limestone/60 p-8 text-sm text-ink-muted">
-        Checking IQTools admin access...
+      <div className="mx-auto max-w-md px-6 py-20 text-center text-sm text-ink-muted">
+        Loading IQTools WordPress Admin...
       </div>
     );
   }
 
+  // WordPress-Style Centered Login Screen
   if (!token) {
     const isSetup = authMode === 'setup' || authMode === 'static-setup';
     return (
-      <div className="mx-auto max-w-lg border border-stone-rule bg-white">
-        <div className="border-b border-stone-rule bg-limestone px-6 py-5">
-          <div className="flex items-center gap-2.5">
-            <KeyRound
-              className="h-5 w-5 shrink-0 text-forest"
-              aria-hidden="true"
-            />
-            <h2 className="text-xl font-bold text-ink">
-              {isSetup
-                ? 'Initialize IQTools Admin Account'
-                : 'IQTools Admin Sign-In'}
-            </h2>
-          </div>
-          <p className="mt-1 text-xs leading-relaxed text-ink-muted">
-            {isSetup
-              ? 'Create your administrator username and password to unlock the Homepage Page Builder.'
-              : 'Enter your administrator username and password to edit the IQTools homepage layout.'}
-          </p>
-        </div>
-
-        <form
-          onSubmit={isSetup ? handleSetupSubmit : handleLoginSubmit}
-          className="space-y-4 p-6"
-          noValidate
-        >
-          {authError && (
-            <div
-              role="alert"
-              className="border border-ink bg-limestone px-3.5 py-2.5 text-sm text-ink"
-            >
-              {authError}
+      <div className="flex min-h-[75vh] items-center justify-center px-4 py-12">
+        <div className="w-full max-w-md border border-stone-rule bg-white shadow-sm">
+          <div className="bg-sky-jersey-gradient px-6 py-6 text-center text-white">
+            <div className="mx-auto mb-2.5 flex h-11 w-11 items-center justify-center rounded-full border border-white/60 bg-white/20 text-sm font-bold">
+              IQ
             </div>
-          )}
-
-          <div className="space-y-1.5">
-            <label
-              htmlFor="admin-username"
-              className="block text-xs font-semibold text-ink"
-            >
-              Username
-            </label>
-            <input
-              id="admin-username"
-              type="text"
-              autoComplete="username"
-              value={usernameInput}
-              onChange={(e) => setUsernameInput(e.target.value)}
-              placeholder="e.g., iqtools.admin"
-              className="w-full border border-stone-rule bg-white px-3 py-2 text-sm text-ink"
-              required
-            />
+            <h1 className="text-xl font-bold tracking-tight">
+              {isSetup ? 'Setup IQTools Admin' : 'IQTools WP-Admin'}
+            </h1>
+            <p className="mt-1 text-xs text-white/90">
+              {isSetup
+                ? 'Create your administrator username and password.'
+                : 'Sign in to manage posts, homepage blocks, and 2027 benchmarks.'}
+            </p>
           </div>
 
-          <div className="space-y-1.5">
-            <label
-              htmlFor="admin-password"
-              className="block text-xs font-semibold text-ink"
-            >
-              Password
-            </label>
-            <input
-              id="admin-password"
-              type="password"
-              autoComplete={isSetup ? 'new-password' : 'current-password'}
-              value={passwordInput}
-              onChange={(e) => setPasswordInput(e.target.value)}
-              placeholder={isSetup ? 'Minimum 6 characters' : 'Enter password'}
-              className="w-full border border-stone-rule bg-white px-3 py-2 text-sm text-ink"
-              required
-            />
-          </div>
+          <form
+            onSubmit={isSetup ? handleSetupSubmit : handleLoginSubmit}
+            className="space-y-4 p-6"
+            noValidate
+          >
+            {authError && (
+              <div
+                role="alert"
+                className="border border-ink bg-limestone px-3.5 py-2.5 text-xs font-medium text-ink"
+              >
+                {authError}
+              </div>
+            )}
 
-          {isSetup && (
             <div className="space-y-1.5">
               <label
-                htmlFor="admin-password-confirm"
-                className="block text-xs font-semibold text-ink"
+                htmlFor="admin-username"
+                className="block text-xs font-bold text-ink"
               >
-                Confirm Password
+                Username
               </label>
               <input
-                id="admin-password-confirm"
-                type="password"
-                autoComplete="new-password"
-                value={confirmPasswordInput}
-                onChange={(e) => setConfirmPasswordInput(e.target.value)}
-                placeholder="Re-enter password"
+                id="admin-username"
+                type="text"
+                autoComplete="username"
+                value={usernameInput}
+                onChange={(e) => setUsernameInput(e.target.value)}
+                placeholder="e.g., admin"
                 className="w-full border border-stone-rule bg-white px-3 py-2 text-sm text-ink"
                 required
               />
             </div>
-          )}
 
-          <button
-            type="submit"
-            disabled={authBusy}
-            className="w-full bg-sky-jersey-gradient px-4 py-2.5 text-sm font-semibold text-white transition-opacity duration-150 hover:opacity-95 disabled:opacity-60"
-          >
-            {authBusy
-              ? 'Verifying...'
-              : isSetup
-                ? 'Create Admin & Open Page Builder'
-                : 'Sign In to Page Builder'}
-          </button>
+            <div className="space-y-1.5">
+              <label
+                htmlFor="admin-password"
+                className="block text-xs font-bold text-ink"
+              >
+                Password
+              </label>
+              <input
+                id="admin-password"
+                type="password"
+                autoComplete={isSetup ? 'new-password' : 'current-password'}
+                value={passwordInput}
+                onChange={(e) => setPasswordInput(e.target.value)}
+                placeholder={isSetup ? 'Minimum 6 characters' : 'Enter password'}
+                className="w-full border border-stone-rule bg-white px-3 py-2 text-sm text-ink"
+                required
+              />
+            </div>
 
-          <p className="border-t border-stone-rule pt-4 text-[11px] leading-relaxed text-ink-muted">
-            Mode:{' '}
-            <span className="font-mono font-semibold text-forest">
-              {storageMode === 'server'
-                ? 'Live Server API'
-                : 'Static Browser Mode (GitHub Pages Ready)'}
-            </span>
-          </p>
-        </form>
+            {isSetup && (
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="admin-password-confirm"
+                  className="block text-xs font-bold text-ink"
+                >
+                  Confirm Password
+                </label>
+                <input
+                  id="admin-password-confirm"
+                  type="password"
+                  autoComplete="new-password"
+                  value={confirmPasswordInput}
+                  onChange={(e) => setConfirmPasswordInput(e.target.value)}
+                  placeholder="Re-enter password"
+                  className="w-full border border-stone-rule bg-white px-3 py-2 text-sm text-ink"
+                  required
+                />
+              </div>
+            )}
+
+            <button
+              type="submit"
+              disabled={authBusy}
+              className="flex w-full items-center justify-center gap-2 bg-sky-jersey-gradient px-4 py-2.5 text-sm font-semibold text-white transition-opacity hover:opacity-95 disabled:opacity-60"
+            >
+              <KeyRound className="h-4 w-4" aria-hidden="true" />
+              <span>
+                {authBusy
+                  ? 'Verifying...'
+                  : isSetup
+                    ? 'Create Account & Enter'
+                    : 'Log In'}
+              </span>
+            </button>
+
+            <div className="border-t border-stone-rule pt-3 text-center text-[11px] text-ink-muted">
+              Storage:{' '}
+              <span className="font-mono font-semibold text-forest">
+                {storageMode === 'server'
+                  ? 'Live Server API'
+                  : 'Static Browser Mode'}
+              </span>
+            </div>
+          </form>
+        </div>
       </div>
     );
   }
 
-  return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-4 border border-stone-rule bg-limestone px-5 py-4">
-        <div className="flex flex-wrap items-center gap-3 text-sm">
-          <Shield className="h-4 w-4 shrink-0 text-forest" aria-hidden="true" />
-          <span className="font-semibold text-ink">
-            Signed in as {activeUser}
-          </span>
-          <span aria-hidden="true" className="text-ink-muted">
-            ·
-          </span>
-          <span className="font-mono text-xs text-forest">
-            {storageMode === 'server'
-              ? 'Server Sync Active'
-              : 'Static Local Storage Mode'}
-          </span>
-        </div>
+  const publishedPostsCount = posts.filter((p) => p.status === 'published').length;
+  const visibleBlocksCount = layoutBlocks.filter((b) => b.visible).length;
 
-        <div className="flex items-center gap-3">
+  // Authenticated Full-Width WordPress WP-Admin Shell
+  return (
+    <div className="flex min-h-[calc(100vh-120px)] flex-col bg-[#F0F2F5]">
+      {/* Classic WordPress Slim Dark Admin Top Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-[#1D2327] px-4 py-2 text-xs text-slate-200">
+        <div className="flex flex-wrap items-center gap-4">
+          <span className="inline-flex items-center gap-2 font-bold text-white">
+            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-sky-jersey text-[10px] font-bold text-white">
+              IQ
+            </span>
+            <span>IQTools Admin</span>
+          </span>
+
           <Link
             href="/"
-            className="inline-flex items-center gap-1.5 border border-stone-rule bg-white px-3 py-1.5 text-xs font-semibold text-ink transition-colors duration-150 hover:border-forest hover:text-forest"
+            className="inline-flex items-center gap-1 text-slate-300 transition-colors hover:text-sky-light"
           >
-            <span>View Live Site</span>
-            <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+            <MaterialIcon name="home" size={14} />
+            <span>Visit Site</span>
+            <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
           </Link>
+
           <button
             type="button"
-            onClick={handleSignOut}
-            className="inline-flex items-center gap-1.5 border border-ink bg-white px-3 py-1.5 text-xs font-semibold text-ink transition-colors duration-150 hover:bg-sky-soft"
+            onClick={() => setSection('posts')}
+            className="inline-flex items-center gap-1 text-slate-300 transition-colors hover:text-sky-light"
+          >
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>New Post</span>
+          </button>
+        </div>
+
+        <div className="flex items-center gap-4">
+          <span className="hidden rounded bg-slate-800 px-2 py-0.5 font-mono text-[10px] text-sky-light sm:inline">
+            {storageMode === 'server' ? 'Server Sync' : 'Static GitHub Mode'}
+          </span>
+          <span className="text-slate-300">
+            Howdy, <strong className="text-white">{activeUser}</strong>
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setToken(null);
+              setActiveUser(null);
+            }}
+            className="inline-flex items-center gap-1 text-slate-300 hover:text-white"
           >
             <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Sign Out</span>
+            <span>Log Out</span>
           </button>
         </div>
       </div>
 
-      <AdminPageBuilder
-        token={token}
-        storageMode={storageMode}
-        initialBlocks={layoutBlocks}
-        lead={leadEval}
-        benchmarks={benchmarks}
-        siteConfig={siteConfig}
-        onBlocksSaved={(saved) => setLayoutBlocks(saved)}
-      />
+      {/* Main WP-Admin Body: Left Vertical Dark Sidebar + Fluid Content Area */}
+      <div className="flex flex-1 flex-col md:flex-row">
+        {/* WordPress Left Sidebar */}
+        <aside className="w-full shrink-0 bg-[#1D2327] text-slate-300 md:w-52">
+          <nav
+            aria-label="WordPress Admin Menu"
+            className="flex flex-row overflow-x-auto md:flex-col md:py-3"
+          >
+            {WP_SIDEBAR_ITEMS.map((item) => {
+              const active = section === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setSection(item.id)}
+                  className={`flex shrink-0 items-center gap-2.5 px-4 py-2.5 text-left text-xs font-semibold transition-colors ${
+                    active
+                      ? 'bg-[#3898EC] text-white'
+                      : 'text-slate-300 hover:bg-[#2C3338] hover:text-white'
+                  }`}
+                >
+                  <MaterialIcon name={item.icon} size={17} />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
+
+          <div className="hidden border-t border-slate-700/70 p-4 text-[11px] text-slate-400 md:block">
+            <div className="font-mono font-semibold text-sky-light">
+              IQTools CMS 2027
+            </div>
+            <div className="mt-1">
+              {publishedPostsCount} posts · {visibleBlocksCount} active blocks
+            </div>
+          </div>
+        </aside>
+
+        {/* Fluid Right Workspace Canvas */}
+        <div className="min-w-0 flex-1 p-4 sm:p-6">
+          {section === 'dashboard' && (
+            <div className="space-y-6">
+              <div>
+                <h1 className="text-2xl font-bold text-ink">Dashboard</h1>
+                <p className="text-xs text-ink-muted">
+                  Welcome to your IQTools WordPress-style editorial workspace.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                {[
+                  {
+                    label: 'Published Posts',
+                    value: String(publishedPostsCount),
+                    icon: 'article',
+                    action: () => setSection('posts'),
+                  },
+                  {
+                    label: 'Active Homepage Blocks',
+                    value: `${visibleBlocksCount} / ${layoutBlocks.length}`,
+                    icon: 'dashboard_customize',
+                    action: () => setSection('builder'),
+                  },
+                  {
+                    label: '2027 Benchmarks',
+                    value: String(benchmarks.length),
+                    icon: 'table_chart',
+                    action: () => setSection('benchmarks'),
+                  },
+                  {
+                    label: 'Active Edition',
+                    value: siteConfig.editionPeriod,
+                    icon: 'verified',
+                    action: () => setSection('settings'),
+                  },
+                ].map((stat) => (
+                  <button
+                    key={stat.label}
+                    type="button"
+                    onClick={stat.action}
+                    className="flex flex-col items-start justify-between gap-3 border border-stone-rule bg-white p-5 text-left transition-colors hover:border-sky-jersey"
+                  >
+                    <div className="flex w-full items-center justify-between">
+                      <span className="text-xs font-semibold text-ink-muted">
+                        {stat.label}
+                      </span>
+                      <MaterialIcon
+                        name={stat.icon}
+                        size={19}
+                        className="text-sky-border"
+                      />
+                    </div>
+                    <div className="font-mono text-2xl font-bold text-ink">
+                      {stat.value}
+                    </div>
+                  </button>
+                ))}
+              </div>
+
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+                <div className="space-y-3 border border-stone-rule bg-white p-5">
+                  <h2 className="text-sm font-bold text-ink">Quick Actions</h2>
+                  <div className="flex flex-wrap gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setSection('builder')}
+                      className="inline-flex items-center gap-1.5 bg-sky-jersey-gradient px-4 py-2 text-xs font-semibold text-white"
+                    >
+                      <MaterialIcon name="dashboard_customize" size={16} />
+                      <span>Open Homepage Page Builder</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSection('posts')}
+                      className="inline-flex items-center gap-1.5 border border-forest bg-white px-4 py-2 text-xs font-semibold text-forest hover:bg-sky-soft"
+                    >
+                      <MaterialIcon name="article" size={16} />
+                      <span>Manage Articles &amp; Posts</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="space-y-2 border border-stone-rule bg-white p-5">
+                  <h2 className="text-sm font-bold text-ink">
+                    2027 Monetization Checklist
+                  </h2>
+                  <ul className="space-y-1.5 text-xs text-ink-muted">
+                    <li>• Organize AI Automation, Hosting 2027, and CPA blocks cleanly.</li>
+                    <li>• Preview PC (1240px), Tablet (768px), and Mobile (390px) before publishing.</li>
+                    <li>• Export JSON backup from Settings whenever deploying updates to GitHub Pages.</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {section === 'posts' && (
+            <WpAdminPostsManager
+              posts={posts}
+              onPostsChange={(next) => setPosts(next)}
+            />
+          )}
+
+          {section === 'builder' && (
+            <AdminPageBuilder
+              token={token}
+              storageMode={storageMode}
+              initialBlocks={layoutBlocks}
+              lead={leadEval}
+              benchmarks={benchmarks}
+              siteConfig={siteConfig}
+              posts={posts}
+              onBlocksSaved={(saved) => setLayoutBlocks(saved)}
+            />
+          )}
+
+          {section === 'benchmarks' && (
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+              <form
+                onSubmit={handleAddBenchmark}
+                className="space-y-3.5 border border-stone-rule bg-white p-5 lg:col-span-5"
+              >
+                <h2 className="border-b border-stone-rule pb-2.5 text-sm font-bold text-ink">
+                  Add 2027 Benchmark / CPA Network
+                </h2>
+                {bmNotice && (
+                  <div className="flex items-center gap-2 border border-forest bg-sky-soft px-3 py-2 text-xs font-semibold text-forest">
+                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{bmNotice}</span>
+                  </div>
+                )}
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-ink">
+                    Tool / Host / Network Name
+                  </label>
+                  <input
+                    type="text"
+                    value={toolName}
+                    onChange={(e) => setToolName(e.target.value)}
+                    placeholder="e.g., Kinsta Managed Cloud"
+                    className="w-full border border-stone-rule px-3 py-2 text-xs text-ink"
+                    required
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="block text-xs font-semibold text-ink">
+                      Category
+                    </label>
+                    <select
+                      value={bmCategory}
+                      onChange={(e) => setBmCategory(e.target.value)}
+                      className="w-full border border-stone-rule bg-white px-2.5 py-2 text-xs text-ink"
+                    >
+                      <option value="Workflow Automation">AI &amp; Automation</option>
+                      <option value="Web Hosting 2027">Web Hosting 2027</option>
+                      <option value="Make Money & CPA">Make Money &amp; CPA</option>
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-xs font-semibold text-ink">
+                      Price / Payout
+                    </label>
+                    <input
+                      type="text"
+                      value={monthlyCostUsd}
+                      onChange={(e) => setMonthlyCostUsd(e.target.value)}
+                      placeholder="$28.00 or $100 Min"
+                      className="w-full border border-stone-rule px-2.5 py-2 font-mono text-xs text-ink"
+                      required
+                    />
+                  </div>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="block text-xs font-semibold text-ink">
+                      Plan / Tier
+                    </label>
+                    <input
+                      type="text"
+                      value={tierLabel}
+                      onChange={(e) => setTierLabel(e.target.value)}
+                      placeholder="Pro Monthly"
+                      className="w-full border border-stone-rule px-2.5 py-2 text-xs text-ink"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-xs font-semibold text-ink">
+                      Key Metric
+                    </label>
+                    <input
+                      type="text"
+                      value={costPer10kOps}
+                      onChange={(e) => setCostPer10kOps(e.target.value)}
+                      placeholder="99.99% Uptime"
+                      className="w-full border border-stone-rule px-2.5 py-2 font-mono text-xs text-ink"
+                    />
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-ink">
+                    Official / Affiliate URL
+                  </label>
+                  <input
+                    type="url"
+                    value={officialUrl}
+                    onChange={(e) => setOfficialUrl(e.target.value)}
+                    placeholder="https://vendor.com/?ref=iqtools"
+                    className="w-full border border-stone-rule px-3 py-2 text-xs text-ink"
+                    required
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="block text-xs font-semibold text-ink">
+                    Short Audit Verdict
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={auditVerdict}
+                    onChange={(e) => setAuditVerdict(e.target.value)}
+                    placeholder="Fastest managed hosting for affiliate sites."
+                    className="w-full resize-none border border-stone-rule px-3 py-2 text-xs text-ink"
+                    required
+                  />
+                </div>
+                <label className="flex items-center gap-2 text-xs text-ink">
+                  <input
+                    type="checkbox"
+                    checked={isAffiliatePartner}
+                    onChange={(e) => setIsAffiliatePartner(e.target.checked)}
+                    className="h-4 w-4 accent-forest"
+                  />
+                  <span>Affiliate partner (rel=&quot;sponsored&quot;)</span>
+                </label>
+                <button
+                  type="submit"
+                  className="w-full bg-sky-jersey-gradient px-4 py-2 text-xs font-semibold text-white hover:opacity-95"
+                >
+                  Add to Benchmark Ledger
+                </button>
+              </form>
+
+              <div className="space-y-3 lg:col-span-7">
+                <h2 className="text-sm font-bold text-ink">
+                  Active Benchmark Records ({benchmarks.length})
+                </h2>
+                <div className="divide-y divide-stone-rule border border-stone-rule bg-white">
+                  {benchmarks.map((row) => (
+                    <div
+                      key={row.id}
+                      className="flex items-start justify-between gap-4 p-4"
+                    >
+                      <div className="space-y-0.5">
+                        <div className="flex items-center gap-2 text-xs">
+                          <strong className="text-ink">{row.toolName}</strong>
+                          <span className="font-mono font-bold text-forest">
+                            {row.monthlyCostUsd}
+                          </span>
+                          <span className="text-ink-muted">· {row.category}</span>
+                        </div>
+                        <p className="text-xs text-ink-muted">{row.auditVerdict}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => handleDeleteBenchmark(row.id)}
+                        aria-label={`Delete ${row.toolName}`}
+                        className="flex h-7 w-7 shrink-0 items-center justify-center border border-stone-rule text-ink-muted hover:border-ink hover:text-ink"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {section === 'settings' && (
+            <div className="max-w-2xl space-y-5 border border-stone-rule bg-white p-6">
+              <h2 className="border-b border-stone-rule pb-3 text-base font-bold text-ink">
+                Site Settings &amp; Backup Export
+              </h2>
+
+              {settingsNotice && (
+                <div className="flex items-center gap-2 border border-forest bg-sky-soft px-4 py-2.5 text-xs font-semibold text-forest">
+                  <Check className="h-4 w-4" aria-hidden="true" />
+                  <span>{settingsNotice}</span>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="space-y-1">
+                  <label className="block text-xs font-bold text-ink">
+                    Issue Label
+                  </label>
+                  <input
+                    type="text"
+                    value={siteConfig.issueLabel}
+                    onChange={(e) =>
+                      setSiteConfig({ ...siteConfig, issueLabel: e.target.value })
+                    }
+                    className="w-full border border-stone-rule px-3 py-2 font-mono text-xs text-ink"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="block text-xs font-bold text-ink">
+                    Edition Period
+                  </label>
+                  <input
+                    type="text"
+                    value={siteConfig.editionPeriod}
+                    onChange={(e) =>
+                      setSiteConfig({
+                        ...siteConfig,
+                        editionPeriod: e.target.value,
+                      })
+                    }
+                    className="w-full border border-stone-rule px-3 py-2 text-xs text-ink"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="block text-xs font-bold text-ink">
+                  Google AdSense Publisher ID
+                </label>
+                <input
+                  type="text"
+                  value={siteConfig.adsensePublisherId}
+                  onChange={(e) =>
+                    setSiteConfig({
+                      ...siteConfig,
+                      adsensePublisherId: e.target.value,
+                    })
+                  }
+                  className="w-full border border-stone-rule px-3 py-2 font-mono text-xs text-ink"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-3 border-t border-stone-rule pt-4">
+                <button
+                  type="button"
+                  onClick={handleExportBackup}
+                  className="inline-flex items-center gap-2 bg-sky-jersey-gradient px-4 py-2 text-xs font-semibold text-white hover:opacity-95"
+                >
+                  <Download className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Export Full JSON Backup (Layout + Posts)</span>
+                </button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
