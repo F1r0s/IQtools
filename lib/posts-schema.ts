@@ -18,6 +18,9 @@ export interface EditorialPost {
   badge?: string;
   icon?: string;
   iconColor?: string;
+  titleColor?: string;
+  excerptColor?: string;
+  authorColor?: string;
   featured?: boolean;
   trending?: boolean;
   status: 'published' | 'draft';
@@ -368,6 +371,21 @@ export function sanitizePosts(input: unknown): EditorialPost[] | null {
         typeof raw.iconColor === 'string' &&
         /^#[0-9a-fA-F]{3,8}$/.test(raw.iconColor.trim())
           ? raw.iconColor.trim()
+          : undefined,
+      titleColor:
+        typeof raw.titleColor === 'string' &&
+        /^#[0-9a-fA-F]{3,8}$/.test(raw.titleColor.trim())
+          ? raw.titleColor.trim()
+          : undefined,
+      excerptColor:
+        typeof raw.excerptColor === 'string' &&
+        /^#[0-9a-fA-F]{3,8}$/.test(raw.excerptColor.trim())
+          ? raw.excerptColor.trim()
+          : undefined,
+      authorColor:
+        typeof raw.authorColor === 'string' &&
+        /^#[0-9a-fA-F]{3,8}$/.test(raw.authorColor.trim())
+          ? raw.authorColor.trim()
           : undefined,
       featured: Boolean(raw.featured),
       trending: Boolean(raw.trending),

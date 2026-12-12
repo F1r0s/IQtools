@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -9,7 +9,9 @@ import {
   Copy,
   Eye,
   EyeOff,
+  FileEdit,
   GripVertical,
+  ImagePlus,
   Layers,
   Monitor,
   Navigation,
@@ -22,12 +24,12 @@ import {
   Smartphone,
   Tablet,
   Trash2,
+  Type,
+  Upload,
 } from 'lucide-react';
 import DynamicHomepageRenderer from '@/components/DynamicHomepageRenderer';
-import InlineEditPopover, {
-  type InlineEditorTarget,
-} from '@/components/InlineEditPopover';
 import MaterialIcon from '@/components/MaterialIcon';
+import SecondaryPagePreview from '@/components/SecondaryPagePreview';
 import SiteHeader from '@/components/SiteHeader';
 import ViewportPreviewFrame, {
   type PreviewDevice,
@@ -50,12 +52,21 @@ import {
   type BlockTargetCategory,
   type HomepageBlock,
 } from '@/lib/homepage-layout-schema';
+import { readAndCompressImageFile } from '@/lib/image-upload';
 import {
   NAVBAR_MESH_PRESETS,
   cloneDefaultNavbarConfig,
   saveStoredNavbarConfig,
   type NavbarConfig,
 } from '@/lib/navbar-schema';
+import {
+  EDITABLE_PAGES,
+  loadPageOverrides,
+  savePageOverrides,
+  updatePageSlot,
+  type EditablePageKey,
+  type PageOverridesMap,
+} from '@/lib/page-overrides-schema';
 import {
   DEFAULT_EDITORIAL_POSTS,
   LOCAL_POSTS_STORAGE_KEY,
@@ -76,7 +87,74 @@ interface AdminPageBuilderProps {
   onNavbarChange?: (config: NavbarConfig) => void;
 }
 
-type InspectorTab = 'blocks' | 'settings' | 'navbar';
+type InspectorTab = 'element' | 'blocks' | 'settings' | 'navbar';
+
+type SelectedElement =
+  | {
+      type: 'post-text';
+      key: string;
+      postId: string;
+      field: 'title' | 'excerpt' | 'tag' | 'author';
+      label: string;
+    }
+  | {
+      type: 'block-text';
+      key: string;
+      blockId: string;
+      field: 'title' | 'subtitle';
+      label: string;
+    }
+  | {
+      type: 'page-slot';
+      key: string;
+      pageKey: string;
+      slotKey: string;
+      label: string;
+      defaultText: string;
+      defaultColor: string;
+    }
+  | {
+      type: 'post-photo';
+      key: string;
+      postId: string;
+      label: string;
+    }
+  | {
+      type: 'post-icon';
+      key: string;
+      postId: string;
+      label: string;
+    }
+  | {
+      type: 'block-icon';
+      key: string;
+      blockId: string;
+      label: string;
+    };
+
+const QUICK_COLORS = [
+  { name: 'Sky Blue', value: '#3898EC' },
+  { name: 'Man City', value: '#6CABDD' },
+  { name: 'Deep Navy', value: '#1D5F8A' },
+  { name: 'Dark Ink', value: '#0F172A' },
+  { name: 'Slate', value: '#475569' },
+  { name: 'White', value: '#FFFFFF' },
+  { name: 'Emerald', value: '#10B981' },
+  { name: 'Amber', value: '#F59E0B' },
+  { name: 'Coral', value: '#EF4444' },
+];
+
+const EXPANDED_ICONS = [
+  ...GOOGLE_ICON_OPTIONS,
+  { name: 'psychology', label: 'AI Brain' },
+  { name: 'savings', label: 'Savings' },
+  { name: 'speed', label: 'Speed' },
+  { name: 'shield', label: 'Security' },
+  { name: 'terminal', label: 'Code' },
+  { name: 'hub', label: 'Network' },
+  { name: 'star', label: 'Star' },
+  { name: 'schedule', label: 'Latest' },
+];
 
 function toColorPickerHex(value: string, fallback: string): string {
   const trimmed = value.trim();
@@ -103,6 +181,10 @@ export default function AdminPageBuilder({
   onPostsChange,
   onNavbarChange,
 }: AdminPageBuilderProps) {
+  const photoUploadRef = useRef<HTMLInputElement | null>(null);
+
+  const [activePage, setActivePage] = useState<EditablePageKey>('home');
+  const [pageOverrides, setPageOverrides] = useState<PageOverridesMap>({});
   const [blocks, setBlocks] = useState<HomepageBlock[]>(initialBlocks);
   const [localNavbar, setLocalNavbar] = useState<NavbarConfig>(
     () => navbarConfig ?? cloneDefaultNavbarConfig()
@@ -110,18 +192,23 @@ export default function AdminPageBuilder({
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(
     initialBlocks[0]?.id ?? null
   );
+  const [selectedElement, setSelectedElement] =
+    useState<SelectedElement | null>(null);
   const [inspectorOpen, setInspectorOpen] = useState(true);
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>('blocks');
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [device, setDevice] = useState<PreviewDevice>('desktop');
   const [showAddMenu, setShowAddMenu] = useState(false);
   const [showJson, setShowJson] = useState(false);
+  const [uploadBusy, setUploadBusy] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-  const [inlineTarget, setInlineTarget] = useState<InlineEditorTarget | null>(
-    null
-  );
+
+  useEffect(() => {
+    setPageOverrides(loadPageOverrides());
+  }, []);
 
   const activeNavbar = navbarConfig ?? localNavbar;
   const selectedBlock =
@@ -143,6 +230,26 @@ export default function AdminPageBuilder({
     } catch {
       // Ignore storage quota errors
     }
+  }
+
+  function updatePageSlotLive(
+    pageKey: string,
+    slotKey: string,
+    patch: { text?: string; color?: string }
+  ) {
+    setPageOverrides((prev) => {
+      const next = updatePageSlot(prev, pageKey, slotKey, patch);
+      savePageOverrides(next);
+      return next;
+    });
+    setStatusMessage(null);
+  }
+
+  function openElementInspector(el: SelectedElement) {
+    setSelectedElement(el);
+    setUploadError(null);
+    setInspectorOpen(true);
+    setInspectorTab('element');
   }
 
   function selectBlock(id: string, switchToSettings = false) {
@@ -169,6 +276,30 @@ export default function AdminPageBuilder({
     }));
   }
 
+  async function handlePanelPhotoUpload(
+    event: React.ChangeEvent<HTMLInputElement>,
+    postId: string
+  ) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    setUploadBusy(true);
+    setUploadError(null);
+    try {
+      const dataUrl = await readAndCompressImageFile(file);
+      updatePostsLive((prev) =>
+        prev.map((p) => (p.id === postId ? { ...p, imageUrl: dataUrl } : p))
+      );
+      setStatusMessage('Photo uploaded and applied! Click Publish to save.');
+    } catch (err) {
+      setUploadError(
+        err instanceof Error ? err.message : 'Unable to upload photo.'
+      );
+    } finally {
+      setUploadBusy(false);
+      if (photoUploadRef.current) photoUploadRef.current.value = '';
+    }
+  }
+
   function handleAddBlock(layout: BlockLayoutTemplate) {
     const defaultCategory: BlockTargetCategory =
       layout === 'three-column-grid'
@@ -181,6 +312,7 @@ export default function AdminPageBuilder({
 
     const created = createNewHomepageBlock(layout, defaultCategory);
     setBlocks((prev) => [...prev, created]);
+    setActivePage('home');
     selectBlock(created.id, true);
     setShowAddMenu(false);
     setStatusMessage(`Added "${created.title}". Click Publish Layout to push live.`);
@@ -199,7 +331,6 @@ export default function AdminPageBuilder({
     next.splice(index + 1, 0, copy);
     setBlocks(next);
     selectBlock(copy.id, false);
-    setStatusMessage(`Duplicated "${block.title}".`);
   }
 
   function handleDeleteBlock(id: string) {
@@ -212,7 +343,6 @@ export default function AdminPageBuilder({
     if (selectedBlockId === id) {
       setSelectedBlockId(next[0]?.id ?? null);
     }
-    setStatusMessage('Block removed from draft layout.');
   }
 
   function handleMoveBlock(index: number, direction: -1 | 1) {
@@ -222,7 +352,6 @@ export default function AdminPageBuilder({
     const [moved] = next.splice(index, 1);
     next.splice(target, 0, moved);
     setBlocks(next);
-    setStatusMessage(null);
   }
 
   function handleDropOnBlock(targetId: string) {
@@ -235,7 +364,6 @@ export default function AdminPageBuilder({
     next.splice(toIndex, 0, moved);
     setBlocks(next);
     setDraggedId(null);
-    setStatusMessage(null);
   }
 
   async function handlePublishLayout() {
@@ -245,6 +373,7 @@ export default function AdminPageBuilder({
 
     try {
       saveStoredNavbarConfig(activeNavbar);
+      savePageOverrides(pageOverrides);
 
       try {
         window.localStorage.setItem(
@@ -262,7 +391,7 @@ export default function AdminPageBuilder({
       if (storageMode === 'static') {
         onBlocksSaved(blocks);
         setStatusMessage(
-          'Published! Navbar, photos, inline edits, and page layout are live.'
+          'Published! All page texts, colors, uploaded photos, navbar, and layout blocks are saved live.'
         );
         return;
       }
@@ -286,9 +415,9 @@ export default function AdminPageBuilder({
 
       setBlocks(data.blocks);
       onBlocksSaved(data.blocks);
-      setStatusMessage('Published live across IQTools!');
+      setStatusMessage('Published live across all IQTools pages!');
     } catch {
-      setErrorMessage('Network error while publishing layout.');
+      setErrorMessage('Network error while publishing.');
     } finally {
       setSaving(false);
     }
@@ -304,18 +433,21 @@ export default function AdminPageBuilder({
       setLocalNavbar(defaultNav);
       onNavbarChange?.(defaultNav);
       saveStoredNavbarConfig(defaultNav);
+      setPageOverrides({});
+      savePageOverrides({});
 
       if (storageMode === 'static') {
         const defaults = cloneDefaultBlocks();
         try {
           window.localStorage.removeItem(LOCAL_LAYOUT_STORAGE_KEY);
         } catch {
-          // Ignore storage errors
+          // Ignore
         }
         setBlocks(defaults);
         setSelectedBlockId(defaults[0]?.id ?? null);
+        setSelectedElement(null);
         onBlocksSaved(defaults);
-        setStatusMessage('Restored default homepage layout & navbar.');
+        setStatusMessage('Restored default IQTools pages, layout & navbar.');
         return;
       }
 
@@ -327,37 +459,516 @@ export default function AdminPageBuilder({
         blocks?: HomepageBlock[];
         error?: string;
       };
-      if (!res.ok || !data.blocks) {
-        setErrorMessage(data.error || 'Failed to reset layout.');
-        return;
+      if (res.ok && data.blocks) {
+        setBlocks(data.blocks);
+        setSelectedBlockId(data.blocks[0]?.id ?? null);
+        setSelectedElement(null);
+        onBlocksSaved(data.blocks);
+        setStatusMessage('Restored default IQTools pages, layout & navbar.');
       }
-
-      try {
-        window.localStorage.removeItem(LOCAL_LAYOUT_STORAGE_KEY);
-      } catch {
-        // Ignore storage errors
-      }
-
-      setBlocks(data.blocks);
-      setSelectedBlockId(data.blocks[0]?.id ?? null);
-      onBlocksSaved(data.blocks);
-      setStatusMessage('Restored default homepage layout & navbar.');
     } catch {
-      setErrorMessage('Network error while resetting layout.');
+      setErrorMessage('Network error while resetting.');
     } finally {
       setSaving(false);
     }
   }
 
+  // Render Left Panel Content for Clicked Element (Text + Color / Photo Upload / Icon + Color)
+  const renderElementEditor = () => {
+    if (!selectedElement) {
+      return (
+        <div className="space-y-2 p-5 text-center text-xs text-ink-muted">
+          <FileEdit className="mx-auto h-6 w-6 text-sky-border" />
+          <p className="font-semibold text-ink">No element selected yet</p>
+          <p>
+            Click any <strong>text</strong>, <strong>photo</strong>, or{' '}
+            <strong>icon</strong> on the preview canvas to edit its text, color,
+            or upload a new image here.
+          </p>
+        </div>
+      );
+    }
+
+    if (selectedElement.type === 'post-text') {
+      const post = posts.find((p) => p.id === selectedElement.postId);
+      if (!post) return null;
+      const colorField =
+        selectedElement.field === 'title'
+          ? 'titleColor'
+          : selectedElement.field === 'excerpt'
+            ? 'excerptColor'
+            : selectedElement.field === 'author'
+              ? 'authorColor'
+              : 'iconColor';
+      const currentColor =
+        post[colorField] ||
+        (selectedElement.field === 'title'
+          ? '#0F172A'
+          : selectedElement.field === 'tag'
+            ? '#3898EC'
+            : '#475569');
+
+      return (
+        <div className="space-y-4 p-4">
+          <div className="flex items-center gap-2 border-b border-stone-rule pb-2.5">
+            <Type className="h-4 w-4 text-forest" />
+            <span className="text-xs font-bold text-ink">
+              Edit {selectedElement.label}
+            </span>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="block text-[11px] font-bold text-ink">
+              Replace Text
+            </label>
+            <textarea
+              rows={selectedElement.field === 'excerpt' ? 4 : 3}
+              value={post[selectedElement.field]}
+              onChange={(e) => {
+                const nextVal =
+                  selectedElement.field === 'tag'
+                    ? e.target.value.toUpperCase()
+                    : e.target.value;
+                updatePostsLive((prev) =>
+                  prev.map((p) =>
+                    p.id === post.id
+                      ? { ...p, [selectedElement.field]: nextVal }
+                      : p
+                  )
+                );
+              }}
+              className="w-full resize-y border border-stone-rule bg-white px-3 py-2 text-xs text-ink"
+            />
+          </div>
+
+          <div className="space-y-2 border-t border-stone-rule pt-3">
+            <label className="block text-[11px] font-bold text-ink">
+              Text Color
+            </label>
+            <div className="flex items-center gap-2">
+              <input
+                type="color"
+                value={toColorPickerHex(currentColor, '#0F172A')}
+                onChange={(e) =>
+                  updatePostsLive((prev) =>
+                    prev.map((p) =>
+                      p.id === post.id ? { ...p, [colorField]: e.target.value } : p
+                    )
+                  )
+                }
+                className="h-8 w-10 shrink-0 cursor-pointer border border-stone-rule bg-white p-0.5"
+              />
+              <input
+                type="text"
+                value={currentColor}
+                onChange={(e) =>
+                  updatePostsLive((prev) =>
+                    prev.map((p) =>
+                      p.id === post.id ? { ...p, [colorField]: e.target.value } : p
+                    )
+                  )
+                }
+                className="w-full border border-stone-rule bg-white px-2.5 py-1.5 font-mono text-xs text-ink"
+              />
+            </div>
+
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              {QUICK_COLORS.map((swatch) => (
+                <button
+                  key={swatch.value}
+                  type="button"
+                  onClick={() =>
+                    updatePostsLive((prev) =>
+                      prev.map((p) =>
+                        p.id === post.id
+                          ? { ...p, [colorField]: swatch.value }
+                          : p
+                      )
+                    )
+                  }
+                  className="inline-flex items-center gap-1 border border-stone-rule bg-white px-2 py-1 text-[10px] font-medium text-ink hover:border-forest"
+                >
+                  <span
+                    className="h-2.5 w-2.5 rounded-full border border-slate-300"
+                    style={{ backgroundColor: swatch.value }}
+                  />
+                  <span>{swatch.name}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    if (selectedElement.type === 'block-text') {
+      const block = blocks.find((b) => b.id === selectedElement.blockId);
+      if (!block) return null;
+      const colorKey =
+        selectedElement.field === 'title' ? 'titleColor' : 'bodyColor';
+      const currentColor = block.styles[colorKey];
+
+      return (
+        <div className="space-y-4 p-4">
+          <div className="flex items-center gap-2 border-b border-stone-rule pb-2.5">
+            <Type className="h-4 w-4 text-forest" />
+            <span className="text-xs font-bold text-ink">
+              Edit {selectedElement.label}
+            </span>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="block text-[11px] font-bold text-ink">
+              Replace Text
+            </label>
+            <textarea
+              rows={3}
+              value={block[selectedElement.field]}
+              onChange={(e) =>
+                updateBlock(block.id, (b) => ({
+                  ...b,
+                  [selectedElement.field]: e.target.value,
+                }))
+              }
+              className="w-full resize-y border border-stone-rule bg-white px-3 py-2 text-xs text-ink"
+            />
+          </div>
+
+          <div className="space-y-2 border-t border-stone-rule pt-3">
+            <label className="block text-[11px] font-bold text-ink">
+              Text Color
+            </label>
+            <div className="flex items-center gap-2">
+              <input
+                type="color"
+                value={toColorPickerHex(currentColor, '#0F172A')}
+                onChange={(e) =>
+                  updateBlockStyles(block.id, { [colorKey]: e.target.value })
+                }
+                className="h-8 w-10 shrink-0 cursor-pointer border border-stone-rule bg-white p-0.5"
+              />
+              <input
+                type="text"
+                value={currentColor}
+                onChange={(e) =>
+                  updateBlockStyles(block.id, { [colorKey]: e.target.value })
+                }
+                className="w-full border border-stone-rule bg-white px-2.5 py-1.5 font-mono text-xs text-ink"
+              />
+            </div>
+
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              {QUICK_COLORS.map((swatch) => (
+                <button
+                  key={swatch.value}
+                  type="button"
+                  onClick={() =>
+                    updateBlockStyles(block.id, { [colorKey]: swatch.value })
+                  }
+                  className="inline-flex items-center gap-1 border border-stone-rule bg-white px-2 py-1 text-[10px] font-medium text-ink hover:border-forest"
+                >
+                  <span
+                    className="h-2.5 w-2.5 rounded-full border border-slate-300"
+                    style={{ backgroundColor: swatch.value }}
+                  />
+                  <span>{swatch.name}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    if (selectedElement.type === 'page-slot') {
+      const slot =
+        pageOverrides[selectedElement.pageKey]?.[selectedElement.slotKey];
+      const currentText = slot?.text ?? selectedElement.defaultText;
+      const currentColor = slot?.color ?? selectedElement.defaultColor;
+
+      return (
+        <div className="space-y-4 p-4">
+          <div className="flex items-center justify-between border-b border-stone-rule pb-2.5">
+            <div className="flex items-center gap-2">
+              <Type className="h-4 w-4 text-forest" />
+              <span className="text-xs font-bold text-ink">
+                {selectedElement.label}
+              </span>
+            </div>
+            <span className="font-mono text-[10px] uppercase text-forest">
+              /{selectedElement.pageKey}
+            </span>
+          </div>
+
+          <div className="space-y-1.5">
+            <label className="block text-[11px] font-bold text-ink">
+              Replace Text
+            </label>
+            <textarea
+              rows={4}
+              value={currentText}
+              onChange={(e) =>
+                updatePageSlotLive(
+                  selectedElement.pageKey,
+                  selectedElement.slotKey,
+                  { text: e.target.value }
+                )
+              }
+              className="w-full resize-y border border-stone-rule bg-white px-3 py-2 text-xs text-ink"
+            />
+          </div>
+
+          <div className="space-y-2 border-t border-stone-rule pt-3">
+            <label className="block text-[11px] font-bold text-ink">
+              Text Color
+            </label>
+            <div className="flex items-center gap-2">
+              <input
+                type="color"
+                value={toColorPickerHex(currentColor, '#0F172A')}
+                onChange={(e) =>
+                  updatePageSlotLive(
+                    selectedElement.pageKey,
+                    selectedElement.slotKey,
+                    { color: e.target.value }
+                  )
+                }
+                className="h-8 w-10 shrink-0 cursor-pointer border border-stone-rule bg-white p-0.5"
+              />
+              <input
+                type="text"
+                value={currentColor}
+                onChange={(e) =>
+                  updatePageSlotLive(
+                    selectedElement.pageKey,
+                    selectedElement.slotKey,
+                    { color: e.target.value }
+                  )
+                }
+                className="w-full border border-stone-rule bg-white px-2.5 py-1.5 font-mono text-xs text-ink"
+              />
+            </div>
+
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              {QUICK_COLORS.map((swatch) => (
+                <button
+                  key={swatch.value}
+                  type="button"
+                  onClick={() =>
+                    updatePageSlotLive(
+                      selectedElement.pageKey,
+                      selectedElement.slotKey,
+                      { color: swatch.value }
+                    )
+                  }
+                  className="inline-flex items-center gap-1 border border-stone-rule bg-white px-2 py-1 text-[10px] font-medium text-ink hover:border-forest"
+                >
+                  <span
+                    className="h-2.5 w-2.5 rounded-full border border-slate-300"
+                    style={{ backgroundColor: swatch.value }}
+                  />
+                  <span>{swatch.name}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    if (selectedElement.type === 'post-photo') {
+      const post = posts.find((p) => p.id === selectedElement.postId);
+      if (!post) return null;
+
+      return (
+        <div className="space-y-4 p-4">
+          <div className="flex items-center gap-2 border-b border-stone-rule pb-2.5">
+            <ImagePlus className="h-4 w-4 text-forest" />
+            <span className="text-xs font-bold text-ink">
+              Replace Photo
+            </span>
+          </div>
+
+          <div className="overflow-hidden border border-stone-rule bg-limestone">
+            <img
+              src={post.imageUrl}
+              alt={post.title}
+              className="h-36 w-full object-cover"
+            />
+          </div>
+
+          <div>
+            <input
+              ref={photoUploadRef}
+              type="file"
+              accept="image/*"
+              onChange={(e) => handlePanelPhotoUpload(e, post.id)}
+              className="hidden"
+            />
+            <button
+              type="button"
+              disabled={uploadBusy}
+              onClick={() => photoUploadRef.current?.click()}
+              className="flex w-full items-center justify-center gap-2 border-2 border-dashed border-sky-border bg-sky-soft/60 px-3 py-3 text-xs font-bold text-forest transition-colors hover:bg-sky-soft disabled:opacity-60"
+            >
+              <Upload className="h-4 w-4" aria-hidden="true" />
+              <span>
+                {uploadBusy ? 'Uploading...' : 'Upload Photo from Your Device'}
+              </span>
+            </button>
+          </div>
+
+          {uploadError && (
+            <p className="text-xs font-medium text-red-600">{uploadError}</p>
+          )}
+
+          <div className="space-y-1.5 border-t border-stone-rule pt-3">
+            <label className="block text-[11px] font-bold text-ink">
+              Or Paste Image URL
+            </label>
+            <input
+              type="url"
+              value={post.imageUrl.startsWith('data:image/') ? '' : post.imageUrl}
+              onChange={(e) =>
+                updatePostsLive((prev) =>
+                  prev.map((p) =>
+                    p.id === post.id ? { ...p, imageUrl: e.target.value } : p
+                  )
+                )
+              }
+              placeholder="https://example.com/photo.jpg"
+              className="w-full border border-stone-rule bg-white px-2.5 py-1.5 font-mono text-[11px] text-ink"
+            />
+          </div>
+        </div>
+      );
+    }
+
+    // Icon & Color Editor (Post Icon or Block Icon)
+    const isPostIcon = selectedElement.type === 'post-icon';
+    const post = isPostIcon
+      ? posts.find((p) => p.id === selectedElement.postId)
+      : null;
+    const block = !isPostIcon
+      ? blocks.find((b) => b.id === selectedElement.blockId)
+      : null;
+
+    const currentIcon = isPostIcon
+      ? post?.icon || 'smart_toy'
+      : block?.icon || 'auto_awesome';
+    const currentColor = isPostIcon
+      ? post?.iconColor || '#3898EC'
+      : block?.styles.accentColor || '#3898EC';
+
+    const applyIconAndColor = (icon: string, color: string) => {
+      if (isPostIcon && post) {
+        updatePostsLive((prev) =>
+          prev.map((p) =>
+            p.id === post.id ? { ...p, icon, iconColor: color } : p
+          )
+        );
+      } else if (block) {
+        updateBlock(block.id, (b) => ({
+          ...b,
+          icon,
+          styles: { ...b.styles, accentColor: color },
+        }));
+      }
+    };
+
+    return (
+      <div className="space-y-4 p-4">
+        <div className="flex items-center gap-2 border-b border-stone-rule pb-2.5">
+          <MaterialIcon
+            name={currentIcon}
+            size={18}
+            style={{ color: currentColor }}
+          />
+          <span className="text-xs font-bold text-ink">
+            Edit Icon &amp; Color — {selectedElement.label}
+          </span>
+        </div>
+
+        <div className="space-y-2">
+          <label className="block text-[11px] font-bold text-ink">
+            Icon Color
+          </label>
+          <div className="flex items-center gap-2">
+            <input
+              type="color"
+              value={toColorPickerHex(currentColor, '#3898EC')}
+              onChange={(e) => applyIconAndColor(currentIcon, e.target.value)}
+              className="h-8 w-10 shrink-0 cursor-pointer border border-stone-rule bg-white p-0.5"
+            />
+            <input
+              type="text"
+              value={currentColor}
+              onChange={(e) => applyIconAndColor(currentIcon, e.target.value)}
+              className="w-full border border-stone-rule bg-white px-2.5 py-1.5 font-mono text-xs text-ink"
+            />
+          </div>
+          <div className="flex flex-wrap gap-1">
+            {QUICK_COLORS.map((swatch) => (
+              <button
+                key={swatch.value}
+                type="button"
+                onClick={() => applyIconAndColor(currentIcon, swatch.value)}
+                className="inline-flex items-center gap-1 border border-stone-rule bg-white px-2 py-0.5 text-[10px] font-medium text-ink hover:border-forest"
+              >
+                <span
+                  className="h-2.5 w-2.5 rounded-full border border-slate-300"
+                  style={{ backgroundColor: swatch.value }}
+                />
+                <span>{swatch.name}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="space-y-1.5 border-t border-stone-rule pt-3">
+          <span className="block text-[11px] font-bold text-ink">
+            Choose Google Icon
+          </span>
+          <div className="grid grid-cols-4 gap-1">
+            {EXPANDED_ICONS.map((item) => {
+              const active = currentIcon === item.name;
+              return (
+                <button
+                  key={item.name}
+                  type="button"
+                  onClick={() => applyIconAndColor(item.name, currentColor)}
+                  className={`flex flex-col items-center gap-0.5 border p-1.5 text-center ${
+                    active
+                      ? 'border-forest bg-sky-soft text-forest'
+                      : 'border-stone-rule bg-white text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  <MaterialIcon
+                    name={item.name}
+                    size={17}
+                    style={active ? { color: currentColor } : undefined}
+                  />
+                  <span className="w-full truncate text-[9px] font-medium">
+                    {item.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div className="space-y-4">
-      {/* Top Builder Toolbar */}
+      {/* Top Builder Bar with All-Pages Selector + PC/Tablet/Mobile Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-3 border border-stone-rule bg-white px-4 py-2.5">
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={() => setInspectorOpen((prev) => !prev)}
-            className="inline-flex items-center gap-1.5 border border-stone-rule bg-limestone px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-forest hover:text-forest"
+            className="inline-flex items-center gap-1.5 border border-stone-rule bg-limestone px-3 py-1.5 text-xs font-semibold text-ink hover:border-forest hover:text-forest"
           >
             {inspectorOpen ? (
               <PanelLeftClose className="h-3.5 w-3.5" aria-hidden="true" />
@@ -367,49 +978,75 @@ export default function AdminPageBuilder({
             <span>{inspectorOpen ? 'Hide Panel' : 'Show Panel'}</span>
           </button>
 
-          <div className="relative">
-            <button
-              type="button"
-              onClick={() => setShowAddMenu((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 border border-forest bg-forest px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-forest-hover"
+          {/* All Pages Selector */}
+          <div className="flex items-center gap-1.5 border border-sky-border bg-sky-soft/60 px-2.5 py-1">
+            <span className="text-[11px] font-bold text-forest">Page:</span>
+            <select
+              aria-label="Select page to edit"
+              value={activePage}
+              onChange={(e) => {
+                const nextPage = e.target.value as EditablePageKey;
+                setActivePage(nextPage);
+                setSelectedElement(null);
+                if (nextPage !== 'home') {
+                  setInspectorTab('element');
+                }
+              }}
+              className="bg-transparent text-xs font-bold text-ink focus:outline-none"
             >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>Add Section</span>
-            </button>
-
-            {showAddMenu && (
-              <div className="absolute left-0 top-full z-40 mt-2 max-h-[70vh] w-80 overflow-y-auto border border-stone-rule bg-white p-2 shadow-xl">
-                <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-ink-muted">
-                  Choose Organized Layout Preset
-                </div>
-                <div className="mt-1 space-y-1">
-                  {LAYOUT_PRESETS.map((preset) => (
-                    <button
-                      key={preset.id}
-                      type="button"
-                      onClick={() => handleAddBlock(preset.id)}
-                      className="flex w-full flex-col items-start gap-0.5 px-2.5 py-2 text-left transition-colors hover:bg-sky-soft"
-                    >
-                      <div className="flex w-full items-center justify-between text-xs font-semibold text-ink">
-                        <span>{preset.name}</span>
-                        <span className="rounded bg-sky-soft px-1.5 py-0.5 font-mono text-[10px] text-forest">
-                          {preset.badge}
-                        </span>
-                      </div>
-                      <span className="text-[11px] leading-snug text-ink-muted">
-                        {preset.description}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
+              {EDITABLE_PAGES.map((p) => (
+                <option key={p.key} value={p.key}>
+                  {p.label} ({p.path})
+                </option>
+              ))}
+            </select>
           </div>
+
+          {activePage === 'home' && (
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setShowAddMenu((prev) => !prev)}
+                className="inline-flex items-center gap-1.5 border border-forest bg-forest px-3 py-1.5 text-xs font-semibold text-white hover:bg-forest-hover"
+              >
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Add Section</span>
+              </button>
+
+              {showAddMenu && (
+                <div className="absolute left-0 top-full z-40 mt-2 max-h-[70vh] w-80 overflow-y-auto border border-stone-rule bg-white p-2 shadow-xl">
+                  <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-ink-muted">
+                    Choose Organized Layout Preset
+                  </div>
+                  <div className="mt-1 space-y-1">
+                    {LAYOUT_PRESETS.map((preset) => (
+                      <button
+                        key={preset.id}
+                        type="button"
+                        onClick={() => handleAddBlock(preset.id)}
+                        className="flex w-full flex-col items-start gap-0.5 px-2.5 py-2 text-left hover:bg-sky-soft"
+                      >
+                        <div className="flex w-full items-center justify-between text-xs font-semibold text-ink">
+                          <span>{preset.name}</span>
+                          <span className="rounded bg-sky-soft px-1.5 py-0.5 font-mono text-[10px] text-forest">
+                            {preset.badge}
+                          </span>
+                        </div>
+                        <span className="text-[11px] leading-snug text-ink-muted">
+                          {preset.description}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
 
           <button
             type="button"
             onClick={() => setShowJson((prev) => !prev)}
-            className={`inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-semibold transition-colors ${
+            className={`inline-flex items-center gap-1.5 border px-2.5 py-1.5 text-xs font-semibold ${
               showJson
                 ? 'border-ink bg-ink text-white'
                 : 'border-stone-rule bg-white text-ink hover:border-forest'
@@ -423,7 +1060,7 @@ export default function AdminPageBuilder({
             type="button"
             disabled={saving}
             onClick={handleResetLayout}
-            className="inline-flex items-center gap-1.5 border border-stone-rule bg-white px-3 py-1.5 text-xs font-semibold text-ink-muted transition-colors hover:border-ink hover:text-ink disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 border border-stone-rule bg-white px-2.5 py-1.5 text-xs font-semibold text-ink-muted hover:border-ink hover:text-ink disabled:opacity-50"
           >
             <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
             <span>Reset</span>
@@ -468,10 +1105,10 @@ export default function AdminPageBuilder({
             type="button"
             disabled={saving}
             onClick={handlePublishLayout}
-            className="inline-flex items-center gap-1.5 bg-sky-jersey-gradient px-4 py-1.5 text-xs font-semibold text-white shadow-sm transition-opacity hover:opacity-95 disabled:opacity-60"
+            className="inline-flex items-center gap-1.5 bg-sky-jersey-gradient px-4 py-1.5 text-xs font-semibold text-white shadow-sm hover:opacity-95 disabled:opacity-60"
           >
             <Save className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{saving ? 'Publishing...' : 'Publish Layout'}</span>
+            <span>{saving ? 'Publishing...' : 'Publish Changes'}</span>
           </button>
         </div>
       </div>
@@ -493,15 +1130,19 @@ export default function AdminPageBuilder({
         <div className="border border-stone-rule bg-[#0F172A] p-4 text-xs text-slate-200">
           <div className="mb-2 flex items-center justify-between">
             <span className="font-mono font-semibold text-sky-light">
-              IQTools Layout &amp; Navbar Schema ({blocks.length} sections)
+              IQTools Full Visual Schema (Navbar + Blocks + Page Overrides)
             </span>
             <button
               type="button"
               onClick={() => {
                 navigator.clipboard?.writeText(
-                  JSON.stringify({ navbar: activeNavbar, blocks }, null, 2)
+                  JSON.stringify(
+                    { navbar: activeNavbar, blocks, pageOverrides },
+                    null,
+                    2
+                  )
                 );
-                setStatusMessage('Copied schema JSON to clipboard.');
+                setStatusMessage('Copied full schema JSON to clipboard.');
               }}
               className="inline-flex items-center gap-1 rounded border border-slate-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-slate-800"
             >
@@ -510,17 +1151,33 @@ export default function AdminPageBuilder({
             </button>
           </div>
           <pre className="max-h-56 overflow-auto font-mono text-[11px] leading-relaxed text-slate-300">
-            {JSON.stringify({ navbar: activeNavbar, blocks }, null, 2)}
+            {JSON.stringify(
+              { navbar: activeNavbar, blocks, pageOverrides },
+              null,
+              2
+            )}
           </pre>
         </div>
       )}
 
-      {/* Workspace Split: Collapsible 360px Left Inspector + Full Live Canvas */}
+      {/* Workspace Split: Left Inspector + Live Multi-Page Device Preview */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
         {inspectorOpen && (
           <aside className="w-full shrink-0 border border-stone-rule bg-white lg:w-[360px]">
-            {/* 3 Inspector Tabs: Sections | Block Style | Navbar */}
-            <div className="grid grid-cols-3 border-b border-stone-rule bg-limestone">
+            {/* 4 Clean Inspector Tabs: Element | Sections | Block | Navbar */}
+            <div className="grid grid-cols-4 border-b border-stone-rule bg-limestone">
+              <button
+                type="button"
+                onClick={() => setInspectorTab('element')}
+                className={`flex items-center justify-center gap-1 py-2.5 text-[11px] font-bold transition-colors ${
+                  inspectorTab === 'element'
+                    ? 'border-b-2 border-forest bg-white text-forest'
+                    : 'text-ink-muted hover:text-ink'
+                }`}
+              >
+                <FileEdit className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Edit</span>
+              </button>
               <button
                 type="button"
                 onClick={() => setInspectorTab('blocks')}
@@ -531,7 +1188,7 @@ export default function AdminPageBuilder({
                 }`}
               >
                 <Layers className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Sections</span>
+                <span>Blocks</span>
               </button>
               <button
                 type="button"
@@ -543,7 +1200,7 @@ export default function AdminPageBuilder({
                 }`}
               >
                 <Palette className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Block</span>
+                <span>Style</span>
               </button>
               <button
                 type="button"
@@ -559,6 +1216,12 @@ export default function AdminPageBuilder({
               </button>
             </div>
 
+            {inspectorTab === 'element' && (
+              <div className="max-h-[76vh] overflow-y-auto">
+                {renderElementEditor()}
+              </div>
+            )}
+
             {inspectorTab === 'blocks' && (
               <div className="max-h-[76vh] divide-y divide-stone-rule overflow-y-auto">
                 {blocks.map((block, index) => {
@@ -571,8 +1234,10 @@ export default function AdminPageBuilder({
                       onDragOver={(e) => e.preventDefault()}
                       onDrop={() => handleDropOnBlock(block.id)}
                       onDragEnd={() => setDraggedId(null)}
-                      onClick={() => selectBlock(block.id, false)}
-                      onDoubleClick={() => selectBlock(block.id, true)}
+                      onClick={() => {
+                        setActivePage('home');
+                        selectBlock(block.id, false);
+                      }}
                       className={`flex cursor-pointer items-center justify-between gap-2 px-3 py-2.5 transition-colors ${
                         isSelected
                           ? 'bg-sky-soft/90'
@@ -580,10 +1245,7 @@ export default function AdminPageBuilder({
                       } ${!block.visible ? 'opacity-50' : ''}`}
                     >
                       <div className="flex min-w-0 items-center gap-2">
-                        <GripVertical
-                          className="h-4 w-4 shrink-0 cursor-grab text-ink-muted"
-                          aria-hidden="true"
-                        />
+                        <GripVertical className="h-4 w-4 shrink-0 cursor-grab text-ink-muted" />
                         <MaterialIcon
                           name={block.icon}
                           size={16}
@@ -605,10 +1267,13 @@ export default function AdminPageBuilder({
                       >
                         <button
                           type="button"
-                          onClick={() => selectBlock(block.id, true)}
+                          onClick={() => {
+                            setActivePage('home');
+                            selectBlock(block.id, true);
+                          }}
                           className="border border-stone-rule bg-white px-1.5 py-0.5 text-[10px] font-semibold text-forest hover:border-forest"
                         >
-                          Edit
+                          Style
                         </button>
                         <button
                           type="button"
@@ -617,7 +1282,7 @@ export default function AdminPageBuilder({
                           onClick={() => handleMoveBlock(index, -1)}
                           className="flex h-6 w-6 items-center justify-center border border-stone-rule bg-white text-ink-muted hover:text-ink disabled:opacity-30"
                         >
-                          <ArrowUp className="h-3 w-3" aria-hidden="true" />
+                          <ArrowUp className="h-3 w-3" />
                         </button>
                         <button
                           type="button"
@@ -626,7 +1291,7 @@ export default function AdminPageBuilder({
                           onClick={() => handleMoveBlock(index, 1)}
                           className="flex h-6 w-6 items-center justify-center border border-stone-rule bg-white text-ink-muted hover:text-ink disabled:opacity-30"
                         >
-                          <ArrowDown className="h-3 w-3" aria-hidden="true" />
+                          <ArrowDown className="h-3 w-3" />
                         </button>
                         <button
                           type="button"
@@ -640,9 +1305,9 @@ export default function AdminPageBuilder({
                           className="flex h-6 w-6 items-center justify-center border border-stone-rule bg-white text-ink-muted hover:text-ink"
                         >
                           {block.visible ? (
-                            <Eye className="h-3 w-3" aria-hidden="true" />
+                            <Eye className="h-3 w-3" />
                           ) : (
-                            <EyeOff className="h-3 w-3" aria-hidden="true" />
+                            <EyeOff className="h-3 w-3" />
                           )}
                         </button>
                         <button
@@ -651,7 +1316,7 @@ export default function AdminPageBuilder({
                           onClick={() => handleDuplicateBlock(block)}
                           className="flex h-6 w-6 items-center justify-center border border-stone-rule bg-white text-ink-muted hover:text-ink"
                         >
-                          <Copy className="h-3 w-3" aria-hidden="true" />
+                          <Copy className="h-3 w-3" />
                         </button>
                         <button
                           type="button"
@@ -659,7 +1324,7 @@ export default function AdminPageBuilder({
                           onClick={() => handleDeleteBlock(block.id)}
                           className="flex h-6 w-6 items-center justify-center border border-stone-rule bg-white text-ink-muted hover:text-ink"
                         >
-                          <Trash2 className="h-3 w-3" aria-hidden="true" />
+                          <Trash2 className="h-3 w-3" />
                         </button>
                       </div>
                     </div>
@@ -814,39 +1479,6 @@ export default function AdminPageBuilder({
                   </div>
                 </div>
 
-                <div className="space-y-1.5 border-t border-stone-rule pt-3">
-                  <span className="block text-xs font-bold text-ink">
-                    Google Icon
-                  </span>
-                  <div className="grid grid-cols-4 gap-1">
-                    {GOOGLE_ICON_OPTIONS.map((item) => {
-                      const active = selectedBlock.icon === item.name;
-                      return (
-                        <button
-                          key={item.name}
-                          type="button"
-                          onClick={() =>
-                            updateBlock(selectedBlock.id, (b) => ({
-                              ...b,
-                              icon: item.name,
-                            }))
-                          }
-                          className={`flex flex-col items-center gap-0.5 border p-1.5 text-center ${
-                            active
-                              ? 'border-forest bg-sky-soft text-forest'
-                              : 'border-stone-rule bg-white text-ink-muted hover:text-ink'
-                          }`}
-                        >
-                          <MaterialIcon name={item.name} size={16} />
-                          <span className="w-full truncate text-[9px] font-medium">
-                            {item.label}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
                 <div className="space-y-2.5 border-t border-stone-rule pt-3">
                   <span className="block text-xs font-bold text-ink">
                     Color Presets
@@ -891,26 +1523,10 @@ export default function AdminPageBuilder({
                   <div className="grid grid-cols-2 gap-2">
                     {(
                       [
-                        {
-                          key: 'accentColor',
-                          label: 'Line & Accent',
-                          fallback: '#3898EC',
-                        },
-                        {
-                          key: 'containerBg',
-                          label: 'Section BG',
-                          fallback: '#FFFFFF',
-                        },
-                        {
-                          key: 'titleColor',
-                          label: 'Title Color',
-                          fallback: '#0F172A',
-                        },
-                        {
-                          key: 'bodyColor',
-                          label: 'Body Text',
-                          fallback: '#475569',
-                        },
+                        { key: 'accentColor', label: 'Line & Accent', fallback: '#3898EC' },
+                        { key: 'containerBg', label: 'Section BG', fallback: '#FFFFFF' },
+                        { key: 'titleColor', label: 'Title Color', fallback: '#0F172A' },
+                        { key: 'bodyColor', label: 'Body Text', fallback: '#475569' },
                       ] as const
                     ).map((field) => (
                       <div key={field.key} className="space-y-1">
@@ -950,7 +1566,7 @@ export default function AdminPageBuilder({
               </div>
             )}
 
-            {/* Navbar Tab: Full Top Navbar Customizer (PC, Tablet & Mobile) */}
+            {/* Navbar Tab (Topic Sub-Bar cleanly removed) */}
             {inspectorTab === 'navbar' && (
               <div className="max-h-[76vh] space-y-4 overflow-y-auto p-4">
                 <div className="grid grid-cols-3 gap-2">
@@ -989,41 +1605,20 @@ export default function AdminPageBuilder({
                   </div>
                 </div>
 
-                {/* CTA Button Text + Icon Picker */}
                 <div className="space-y-1.5 border-t border-stone-rule pt-3">
                   <label className="block text-[11px] font-bold text-ink">
-                    Glass CTA Button
+                    Glass CTA Button Label
                   </label>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      title="Change CTA icon"
-                      onClick={() =>
-                        setInlineTarget({
-                          type: 'icon',
-                          targetLabel: 'Navbar CTA Button',
-                          currentIcon: activeNavbar.ctaIcon,
-                          currentColor: '#FFFFFF',
-                          onSave: (icon) =>
-                            updateNavbar((n) => ({ ...n, ctaIcon: icon })),
-                        })
-                      }
-                      className="flex h-8 w-8 shrink-0 items-center justify-center border border-stone-rule bg-sky-jersey text-white hover:opacity-90"
-                    >
-                      <MaterialIcon name={activeNavbar.ctaIcon} size={16} />
-                    </button>
-                    <input
-                      type="text"
-                      value={activeNavbar.ctaLabel}
-                      onChange={(e) =>
-                        updateNavbar((n) => ({ ...n, ctaLabel: e.target.value }))
-                      }
-                      className="w-full border border-stone-rule px-2.5 py-1.5 text-xs text-ink"
-                    />
-                  </div>
+                  <input
+                    type="text"
+                    value={activeNavbar.ctaLabel}
+                    onChange={(e) =>
+                      updateNavbar((n) => ({ ...n, ctaLabel: e.target.value }))
+                    }
+                    className="w-full border border-stone-rule px-2.5 py-1.5 text-xs text-ink"
+                  />
                 </div>
 
-                {/* Fluid Mesh Gradient Presets + Custom Colors */}
                 <div className="space-y-2 border-t border-stone-rule pt-3">
                   <span className="block text-[11px] font-bold text-ink">
                     Animated Fluid Mesh Colors
@@ -1075,7 +1670,6 @@ export default function AdminPageBuilder({
                   </div>
                 </div>
 
-                {/* Primary Navigation Links */}
                 <div className="space-y-2 border-t border-stone-rule pt-3">
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-bold text-ink">
@@ -1098,7 +1692,7 @@ export default function AdminPageBuilder({
                       }
                       className="inline-flex items-center gap-1 text-[10px] font-bold text-forest hover:underline"
                     >
-                      <Plus className="h-3 w-3" aria-hidden="true" />
+                      <Plus className="h-3 w-3" />
                       <span>Add Link</span>
                     </button>
                   </div>
@@ -1148,151 +1742,25 @@ export default function AdminPageBuilder({
                           }
                           className="flex h-6 w-6 shrink-0 items-center justify-center border border-stone-rule text-ink-muted hover:text-ink"
                         >
-                          <Trash2 className="h-3 w-3" aria-hidden="true" />
+                          <Trash2 className="h-3 w-3" />
                         </button>
                       </div>
                     ))}
                   </div>
-                </div>
-
-                {/* Slim Topic Sub-Bar + Icon & Color Pickers */}
-                <div className="space-y-2 border-t border-stone-rule pt-3">
-                  <div className="flex items-center justify-between">
-                    <label className="inline-flex items-center gap-2 text-[11px] font-bold text-ink">
-                      <input
-                        type="checkbox"
-                        checked={activeNavbar.showTopicBar}
-                        onChange={(e) =>
-                          updateNavbar((n) => ({
-                            ...n,
-                            showTopicBar: e.target.checked,
-                          }))
-                        }
-                        className="h-3.5 w-3.5 accent-forest"
-                      />
-                      <span>Topic Sub-Bar</span>
-                    </label>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        updateNavbar((n) => ({
-                          ...n,
-                          topicLinks: [
-                            ...n.topicLinks,
-                            {
-                              id: `topic-${Math.random().toString(36).slice(2, 6)}`,
-                              label: 'New Topic',
-                              href: '/benchmarks',
-                              icon: 'smart_toy',
-                              iconColor: '#3898EC',
-                            },
-                          ],
-                        }))
-                      }
-                      className="inline-flex items-center gap-1 text-[10px] font-bold text-forest hover:underline"
-                    >
-                      <Plus className="h-3 w-3" aria-hidden="true" />
-                      <span>Add Topic</span>
-                    </button>
-                  </div>
-
-                  {activeNavbar.showTopicBar && (
-                    <div className="space-y-1.5">
-                      {activeNavbar.topicLinks.map((topic) => (
-                        <div key={topic.id} className="flex items-center gap-1.5">
-                          <button
-                            type="button"
-                            title="Change icon & color"
-                            onClick={() =>
-                              setInlineTarget({
-                                type: 'icon',
-                                targetLabel: topic.label,
-                                currentIcon: topic.icon,
-                                currentColor: topic.iconColor,
-                                onSave: (icon, color) =>
-                                  updateNavbar((n) => ({
-                                    ...n,
-                                    topicLinks: n.topicLinks.map((t) =>
-                                      t.id === topic.id
-                                        ? { ...t, icon, iconColor: color }
-                                        : t
-                                    ),
-                                  })),
-                              })
-                            }
-                            className="flex h-7 w-7 shrink-0 items-center justify-center border border-stone-rule bg-sky-soft/50 hover:border-forest"
-                          >
-                            <MaterialIcon
-                              name={topic.icon}
-                              size={15}
-                              style={{ color: topic.iconColor }}
-                            />
-                          </button>
-                          <input
-                            type="text"
-                            value={topic.label}
-                            onChange={(e) =>
-                              updateNavbar((n) => ({
-                                ...n,
-                                topicLinks: n.topicLinks.map((t) =>
-                                  t.id === topic.id
-                                    ? { ...t, label: e.target.value }
-                                    : t
-                                ),
-                              }))
-                            }
-                            className="min-w-0 flex-1 border border-stone-rule px-2 py-1 text-[11px] text-ink"
-                          />
-                          <button
-                            type="button"
-                            aria-label="Remove topic"
-                            onClick={() =>
-                              updateNavbar((n) => ({
-                                ...n,
-                                topicLinks: n.topicLinks.filter(
-                                  (t) => t.id !== topic.id
-                                ),
-                              }))
-                            }
-                            className="flex h-6 w-6 shrink-0 items-center justify-center border border-stone-rule text-ink-muted hover:text-ink"
-                          >
-                            <Trash2 className="h-3 w-3" aria-hidden="true" />
-                          </button>
-                        </div>
-                      ))}
-
-                      <div className="pt-1.5">
-                        <label className="mb-1 block text-[10px] font-semibold text-ink-muted">
-                          Right Tagline (PC only)
-                        </label>
-                        <input
-                          type="text"
-                          value={activeNavbar.rightTagline}
-                          onChange={(e) =>
-                            updateNavbar((n) => ({
-                              ...n,
-                              rightTagline: e.target.value,
-                            }))
-                          }
-                          className="w-full border border-stone-rule px-2 py-1 font-mono text-[10px] text-ink"
-                        />
-                      </div>
-                    </div>
-                  )}
                 </div>
               </div>
             )}
           </aside>
         )}
 
-        {/* Right Canvas: Device-Accurate Navbar + Direct Hover/Click-to-Edit Page */}
+        {/* Right Canvas: Device-Accurate Navbar + Active Page Preview */}
         <div className="min-w-0 flex-1 border border-stone-rule bg-white">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-rule bg-white px-4 py-2">
             <span className="text-[11px] text-ink-muted">
-              <strong className="text-ink">Direct Edit:</strong> Hover &amp; click
-              any <strong>photo</strong> to upload · click any <strong>text</strong>{' '}
-              to type inline · click any <strong>icon</strong> to swap icon &amp;
-              color · click <strong>Navbar</strong> to customize
+              <strong className="text-ink">Click to Edit:</strong> Click any{' '}
+              <strong>text</strong>, <strong>photo</strong>, or{' '}
+              <strong>icon</strong> on the page to replace it &amp; change colors
+              in the left <strong>Edit</strong> panel.
             </span>
           </div>
 
@@ -1306,118 +1774,90 @@ export default function AdminPageBuilder({
                   setInspectorOpen(true);
                   setInspectorTab('navbar');
                 }}
-                onUpdateBrandName={(brandName) =>
-                  updateNavbar((n) => ({ ...n, brandName }))
-                }
-                onEditTopicIcon={(topicId) => {
-                  const topic = activeNavbar.topicLinks.find(
-                    (t) => t.id === topicId
-                  );
-                  if (!topic) return;
-                  setInlineTarget({
-                    type: 'icon',
-                    targetLabel: topic.label,
-                    currentIcon: topic.icon,
-                    currentColor: topic.iconColor,
-                    onSave: (icon, color) =>
-                      updateNavbar((n) => ({
-                        ...n,
-                        topicLinks: n.topicLinks.map((t) =>
-                          t.id === topicId
-                            ? { ...t, icon, iconColor: color }
-                            : t
-                        ),
-                      })),
-                  });
-                }}
               />
 
-              <DynamicHomepageRenderer
-                blocks={blocks}
-                lead={lead}
-                benchmarks={benchmarks}
-                siteConfig={siteConfig}
-                posts={posts}
-                isPreview
-                selectedBlockId={
-                  inspectorTab === 'navbar' ? null : (selectedBlock?.id ?? null)
-                }
-                onSelectBlock={(id) => selectBlock(id, true)}
-                onEditPostPhoto={(post) =>
-                  setInlineTarget({
-                    type: 'photo',
-                    targetLabel: post.title.slice(0, 36),
-                    currentUrl: post.imageUrl,
-                    onSave: (nextUrl) =>
-                      updatePostsLive((prev) =>
-                        prev.map((p) =>
-                          p.id === post.id ? { ...p, imageUrl: nextUrl } : p
-                        )
-                      ),
-                  })
-                }
-                onEditPostText={(postId, field, value) =>
-                  updatePostsLive((prev) =>
-                    prev.map((p) =>
-                      p.id === postId
-                        ? {
-                            ...p,
-                            [field]:
-                              field === 'tag' ? value.toUpperCase() : value,
-                          }
-                        : p
-                    )
-                  )
-                }
-                onEditPostIcon={(post) =>
-                  setInlineTarget({
-                    type: 'icon',
-                    targetLabel: post.tag,
-                    currentIcon: post.icon || 'smart_toy',
-                    currentColor: post.iconColor || '#3898EC',
-                    onSave: (icon, color) =>
-                      updatePostsLive((prev) =>
-                        prev.map((p) =>
-                          p.id === post.id
-                            ? { ...p, icon, iconColor: color }
-                            : p
-                        )
-                      ),
-                  })
-                }
-                onEditBlockText={(blockId, field, value) =>
-                  updateBlock(blockId, (b) => ({ ...b, [field]: value }))
-                }
-                onEditBlockIcon={(block) =>
-                  setInlineTarget({
-                    type: 'icon',
-                    targetLabel: block.title,
-                    currentIcon: block.icon,
-                    currentColor: block.styles.accentColor,
-                    onSave: (icon, color) =>
-                      updateBlock(block.id, (b) => ({
-                        ...b,
-                        icon,
-                        styles: { ...b.styles, accentColor: color },
-                      })),
-                  })
-                }
-              />
+              {activePage === 'home' ? (
+                <DynamicHomepageRenderer
+                  blocks={blocks}
+                  lead={lead}
+                  benchmarks={benchmarks}
+                  siteConfig={siteConfig}
+                  posts={posts}
+                  isPreview
+                  selectedBlockId={
+                    inspectorTab === 'navbar'
+                      ? null
+                      : (selectedBlock?.id ?? null)
+                  }
+                  selectedElementKey={selectedElement?.key ?? null}
+                  onSelectBlock={(id) => selectBlock(id, false)}
+                  onSelectPostPhoto={(post) =>
+                    openElementInspector({
+                      type: 'post-photo',
+                      key: `post-photo:${post.id}`,
+                      postId: post.id,
+                      label: post.title.slice(0, 32),
+                    })
+                  }
+                  onSelectPostText={(payload) =>
+                    openElementInspector({
+                      type: 'post-text',
+                      key: `post-text:${payload.postId}:${payload.field}`,
+                      postId: payload.postId,
+                      field: payload.field,
+                      label: payload.label,
+                    })
+                  }
+                  onSelectPostIcon={(post) =>
+                    openElementInspector({
+                      type: 'post-icon',
+                      key: `post-icon:${post.id}`,
+                      postId: post.id,
+                      label: post.tag,
+                    })
+                  }
+                  onSelectBlockText={(payload) =>
+                    openElementInspector({
+                      type: 'block-text',
+                      key: `block-text:${payload.blockId}:${payload.field}`,
+                      blockId: payload.blockId,
+                      field: payload.field,
+                      label: payload.label,
+                    })
+                  }
+                  onSelectBlockIcon={(block) =>
+                    openElementInspector({
+                      type: 'block-icon',
+                      key: `block-icon:${block.id}`,
+                      blockId: block.id,
+                      label: block.title,
+                    })
+                  }
+                />
+              ) : (
+                <SecondaryPagePreview
+                  pageKey={activePage}
+                  overridesMap={pageOverrides}
+                  selectedSlotKey={selectedElement?.key ?? null}
+                  lead={lead}
+                  benchmarks={benchmarks}
+                  onSelectSlot={(info) =>
+                    openElementInspector({
+                      type: 'page-slot',
+                      key: `page-slot:${info.pageKey}:${info.slotKey}`,
+                      pageKey: info.pageKey,
+                      slotKey: info.slotKey,
+                      label: info.label,
+                      defaultText: info.text,
+                      defaultColor: info.color,
+                    })
+                  }
+                />
+              )}
             </ViewportPreviewFrame>
           </div>
         </div>
       </div>
-
-      {/* Floating Photo Upload & Icon/Color Popover */}
-      <InlineEditPopover
-        key={
-          inlineTarget
-            ? `${inlineTarget.type}-${inlineTarget.targetLabel}`
-            : 'closed'
-        }
-        target={inlineTarget}
-        onClose={() => setInlineTarget(null)}
-      />
     </div>
   );
 }

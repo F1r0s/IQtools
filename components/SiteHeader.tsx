@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Menu, Pencil, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { Vaso, VasoGroup } from 'vaso';
+import { Vaso } from 'vaso';
 import EditorialBriefModal from '@/components/EditorialBriefModal';
 import MaterialIcon from '@/components/MaterialIcon';
 import {
@@ -29,8 +29,6 @@ export default function SiteHeader({
   isPreview = false,
   isNavbarSelected = false,
   onEditNavbar,
-  onEditTopicIcon,
-  onUpdateBrandName,
 }: SiteHeaderProps) {
   const pathname = usePathname();
   const [mounted, setMounted] = useState(false);
@@ -58,86 +56,55 @@ export default function SiteHeader({
     backgroundSize: '260% 260%',
   };
 
+  const brandInner = (
+    <Link
+      href={isPreview ? '#' : '/'}
+      onClick={
+        isPreview
+          ? (e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              onEditNavbar?.();
+            }
+          : undefined
+      }
+      aria-label={`${config.brandName} Home`}
+      className="group inline-flex shrink-0 items-center gap-2 rounded-full bg-white/15 px-3 py-1.5 whitespace-nowrap"
+    >
+      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/55 bg-white/20 text-[11px] font-bold tracking-tight text-white">
+        {config.brandBadge}
+      </span>
+      <span className="hover-underline-white font-serif text-lg font-bold tracking-tight text-white drop-shadow-[0_1px_2px_rgba(15,23,42,0.22)] @sm:text-xl">
+        {config.brandName}
+      </span>
+    </Link>
+  );
+
   const navContent = (
     <div className="flex w-full items-center justify-between gap-3 px-3 py-2 @sm:gap-4 @sm:px-5 @sm:py-2.5">
-      {/* Brand Lockup: Merging Liquid Glass Crest + Editable Brand Name */}
-      {mounted ? (
-        <VasoGroup
-          smooth={22}
-          depth={1.15}
-          blur={1.1}
-          dispersion={0.4}
-          specular={0.75}
+      {/* Locked Seamless Liquid Glass Brand Pill (Zero Bubble Drift on PC, Tablet, Mobile & Scaled Preview) */}
+      {mounted && !isPreview ? (
+        <Vaso
+          pressable
+          ripple
           light="pointer"
-          className="inline-flex shrink-0 items-center gap-1.5 @sm:gap-2"
+          radius={999}
+          depth={1.25}
+          blur={1.1}
+          dispersion={0.45}
+          specular={0.78}
+          className="inline-flex shrink-0"
+          style={{ borderRadius: 999 }}
         >
-          <Vaso radius={999} outset={2} className="inline-flex shrink-0">
-            <Link
-              href={isPreview ? '#' : '/'}
-              onClick={
-                isPreview
-                  ? (e) => {
-                      e.preventDefault();
-                      onEditNavbar?.();
-                    }
-                  : undefined
-              }
-              aria-label={`${config.brandName} Home`}
-              className="flex h-8 w-8 items-center justify-center rounded-full text-[11px] font-bold tracking-tight text-white drop-shadow-[0_1px_2px_rgba(15,23,42,0.22)] @sm:h-9 @sm:w-9 @sm:text-xs"
-            >
-              {config.brandBadge}
-            </Link>
-          </Vaso>
-          <Vaso
-            radius={999}
-            outset={{ x: 6, y: 2 }}
-            className="inline-flex shrink-0"
-          >
-            {isPreview && onUpdateBrandName ? (
-              <span
-                contentEditable
-                suppressContentEditableWarning
-                onClick={(e) => e.stopPropagation()}
-                onBlur={(e) => {
-                  const text = e.currentTarget.textContent?.trim();
-                  if (text && text !== config.brandName) {
-                    onUpdateBrandName(text);
-                  }
-                }}
-                title="Click to edit brand name inline"
-                className="hover-underline-white inline-flex cursor-text items-center rounded-full px-2.5 py-1 font-serif text-lg font-bold tracking-tight text-white outline-none focus:ring-2 focus:ring-white/80 @sm:px-3 @sm:text-2xl"
-              >
-                {config.brandName}
-              </span>
-            ) : (
-              <Link
-                href={isPreview ? '#' : '/'}
-                onClick={isPreview ? (e) => e.preventDefault() : undefined}
-                className="group inline-flex items-center rounded-full px-2.5 py-1 @sm:px-3"
-              >
-                <span className="hover-underline-white font-serif text-lg font-bold tracking-tight text-white drop-shadow-[0_1px_2px_rgba(15,23,42,0.22)] @sm:text-2xl">
-                  {config.brandName}
-                </span>
-              </Link>
-            )}
-          </Vaso>
-        </VasoGroup>
+          {brandInner}
+        </Vaso>
       ) : (
-        <Link
-          href={isPreview ? '#' : '/'}
-          onClick={isPreview ? (e) => e.preventDefault() : undefined}
-          className="group inline-flex shrink-0 items-center gap-2 whitespace-nowrap"
-        >
-          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/20 text-xs font-bold text-white backdrop-blur-md @sm:h-9 @sm:w-9">
-            {config.brandBadge}
-          </span>
-          <span className="hover-underline-white font-serif text-lg font-bold tracking-tight text-white @sm:text-2xl">
-            {config.brandName}
-          </span>
-        </Link>
+        <div className="inline-flex shrink-0 rounded-full border border-white/40 bg-white/15 shadow-[inset_0_1px_1px_rgba(255,255,255,0.45)] backdrop-blur-md">
+          {brandInner}
+        </div>
       )}
 
-      {/* Primary Interactive Liquid Glass Navigation Pills (Device-Accurate via @md) */}
+      {/* Primary Interactive Liquid Glass Navigation Pills */}
       <nav
         aria-label="Primary"
         className="hidden items-center gap-1.5 @md:flex @lg:gap-3"
@@ -151,13 +118,14 @@ export default function SiteHeader({
                 isPreview
                   ? (e) => {
                       e.preventDefault();
+                      e.stopPropagation();
                       onEditNavbar?.();
                     }
                   : undefined
               }
               className={`group inline-flex shrink-0 items-center whitespace-nowrap rounded-full px-3 py-1.5 text-xs tracking-wide text-white drop-shadow-[0_1px_2px_rgba(15,23,42,0.2)] transition-opacity duration-150 @lg:px-3.5 @lg:text-sm ${
                 isActive
-                  ? 'bg-white/20 font-semibold opacity-100'
+                  ? 'bg-white/25 font-semibold opacity-100'
                   : 'font-medium opacity-95 hover:opacity-100'
               }`}
             >
@@ -171,15 +139,22 @@ export default function SiteHeader({
             </Link>
           );
 
-          if (!mounted) {
-            return <div key={item.id}>{linkInner}</div>;
+          if (!mounted || isPreview) {
+            return (
+              <div
+                key={item.id}
+                className="inline-flex shrink-0 rounded-full border border-white/35 bg-white/12 shadow-[inset_0_1px_1px_rgba(255,255,255,0.4)] backdrop-blur-md"
+              >
+                {linkInner}
+              </div>
+            );
           }
 
           return (
             <Vaso
               key={item.id}
-              pressable={!isPreview}
-              ripple={!isPreview}
+              pressable
+              ripple
               light="pointer"
               radius={999}
               depth={1.25}
@@ -197,10 +172,10 @@ export default function SiteHeader({
 
       {/* Right Zone: Seamless Liquid Glass CTA Pill + Mobile Menu Trigger */}
       <div className="flex shrink-0 items-center gap-2">
-        {mounted ? (
+        {mounted && !isPreview ? (
           <Vaso
-            pressable={!isPreview}
-            ripple={!isPreview}
+            pressable
+            ripple
             light="pointer"
             radius={999}
             depth={1.45}
@@ -212,13 +187,7 @@ export default function SiteHeader({
           >
             <button
               type="button"
-              onClick={() => {
-                if (isPreview) {
-                  onEditNavbar?.();
-                } else {
-                  setBriefOpen(true);
-                }
-              }}
+              onClick={() => setBriefOpen(true)}
               className="group inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-semibold text-white drop-shadow-[0_1px_2px_rgba(15,23,42,0.22)] transition-colors duration-200 hover:bg-white/22 @sm:px-5 @sm:py-2 @sm:text-sm"
             >
               <MaterialIcon
@@ -232,8 +201,15 @@ export default function SiteHeader({
         ) : (
           <button
             type="button"
-            onClick={() => !isPreview && setBriefOpen(true)}
-            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-white/20 px-3.5 py-1.5 text-xs font-semibold text-white backdrop-blur-md @sm:px-5 @sm:py-2 @sm:text-sm"
+            onClick={(e) => {
+              if (isPreview) {
+                e.stopPropagation();
+                onEditNavbar?.();
+              } else {
+                setBriefOpen(true);
+              }
+            }}
+            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/45 bg-white/20 px-3.5 py-1.5 text-xs font-semibold text-white shadow-[inset_0_1px_1px_rgba(255,255,255,0.45)] backdrop-blur-md @sm:px-5 @sm:py-2 @sm:text-sm"
           >
             <MaterialIcon
               name={config.ctaIcon || 'auto_awesome'}
@@ -292,7 +268,6 @@ export default function SiteHeader({
           className="mcfc-fluid-mesh relative overflow-hidden"
           style={meshBackgroundStyle}
         >
-          {/* Drifting Organic Liquid Orbs for Real-Time Glass Refraction */}
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-0 overflow-hidden"
@@ -310,7 +285,7 @@ export default function SiteHeader({
             transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
             className="relative z-10 mx-auto max-w-[1200px] px-3 py-2.5 @sm:px-6 @sm:py-3"
           >
-            {mounted ? (
+            {mounted && !isPreview ? (
               <Vaso
                 light="pointer"
                 radius={999}
@@ -324,76 +299,14 @@ export default function SiteHeader({
                 {navContent}
               </Vaso>
             ) : (
-              <div className="w-full rounded-full bg-white/12 backdrop-blur-md">
+              <div className="w-full rounded-full border border-white/40 bg-white/15 shadow-[inset_0_1px_1px_rgba(255,255,255,0.45)] backdrop-blur-md">
                 {navContent}
               </div>
             )}
           </motion.div>
         </div>
 
-        {/* Slim White Topic Sub-Bar with Customizable Google Material Icons */}
-        {config.showTopicBar && (
-          <div className="border-b border-stone-rule bg-white/95 backdrop-blur-sm">
-            <nav
-              aria-label="Topics"
-              className="mx-auto flex max-w-[1200px] items-center justify-between gap-4 overflow-x-auto px-4 py-2.5 @sm:px-6"
-            >
-              <div className="flex items-center gap-4 @sm:gap-5">
-                {config.topicLinks.map((topic) => (
-                  <div
-                    key={topic.id}
-                    className="inline-flex shrink-0 items-center gap-1.5"
-                  >
-                    {isPreview && onEditTopicIcon ? (
-                      <button
-                        type="button"
-                        title="Click to change icon & color"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onEditTopicIcon(topic.id);
-                        }}
-                        className="inline-flex items-center justify-center rounded p-0.5 transition-all hover:scale-110 hover:bg-sky-soft hover:ring-1 hover:ring-sky-jersey"
-                      >
-                        <MaterialIcon
-                          name={topic.icon}
-                          size={15}
-                          style={{ color: topic.iconColor }}
-                        />
-                      </button>
-                    ) : (
-                      <MaterialIcon
-                        name={topic.icon}
-                        size={15}
-                        style={{ color: topic.iconColor }}
-                      />
-                    )}
-                    <Link
-                      href={isPreview ? '#' : topic.href}
-                      onClick={
-                        isPreview
-                          ? (e) => {
-                              e.preventDefault();
-                              onEditNavbar?.();
-                            }
-                          : undefined
-                      }
-                      className="shrink-0 whitespace-nowrap text-xs font-semibold tracking-wide text-ink-muted transition-colors duration-150 hover:text-forest"
-                    >
-                      {topic.label}
-                    </Link>
-                  </div>
-                ))}
-              </div>
-              {config.rightTagline && (
-                <span className="hidden shrink-0 font-mono text-[11px] text-ink-muted @lg:inline">
-                  {config.rightTagline}
-                </span>
-              )}
-            </nav>
-          </div>
-        )}
-
-        {/* Animated Mobile Drawer (Works on Real Phones & Mobile Preview!) */}
+        {/* Animated Mobile Drawer */}
         <AnimatePresence>
           {mobileMenuOpen && (
             <motion.nav

@@ -28,6 +28,24 @@ import {
   type EditorialPost,
 } from '@/lib/posts-schema';
 
+export interface SelectedPostTextPayload {
+  kind: 'post-text';
+  postId: string;
+  field: 'title' | 'excerpt' | 'tag' | 'author';
+  label: string;
+  text: string;
+  color: string;
+}
+
+export interface SelectedBlockTextPayload {
+  kind: 'block-text';
+  blockId: string;
+  field: 'title' | 'subtitle';
+  label: string;
+  text: string;
+  color: string;
+}
+
 interface DynamicHomepageRendererProps {
   blocks: HomepageBlock[];
   lead: EditorialEvaluation;
@@ -38,20 +56,13 @@ interface DynamicHomepageRendererProps {
   topPicks?: EditorialCardItem[];
   isPreview?: boolean;
   selectedBlockId?: string | null;
+  selectedElementKey?: string | null;
   onSelectBlock?: (id: string) => void;
-  onEditPostPhoto?: (post: EditorialPost) => void;
-  onEditPostText?: (
-    postId: string,
-    field: 'title' | 'excerpt' | 'tag' | 'author',
-    value: string
-  ) => void;
-  onEditPostIcon?: (post: EditorialPost) => void;
-  onEditBlockText?: (
-    blockId: string,
-    field: 'title' | 'subtitle',
-    value: string
-  ) => void;
-  onEditBlockIcon?: (block: HomepageBlock) => void;
+  onSelectPostPhoto?: (post: EditorialPost) => void;
+  onSelectPostText?: (payload: SelectedPostTextPayload) => void;
+  onSelectPostIcon?: (post: EditorialPost) => void;
+  onSelectBlockText?: (payload: SelectedBlockTextPayload) => void;
+  onSelectBlockIcon?: (block: HomepageBlock) => void;
 }
 
 function getSpacingClass(spacing: BlockSpacing): string {
@@ -101,12 +112,13 @@ export default function DynamicHomepageRenderer({
   posts = DEFAULT_EDITORIAL_POSTS,
   isPreview = false,
   selectedBlockId = null,
+  selectedElementKey = null,
   onSelectBlock,
-  onEditPostPhoto,
-  onEditPostText,
-  onEditPostIcon,
-  onEditBlockText,
-  onEditBlockIcon,
+  onSelectPostPhoto,
+  onSelectPostText,
+  onSelectPostIcon,
+  onSelectBlockText,
+  onSelectBlockIcon,
 }: DynamicHomepageRendererProps) {
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [newsletterError, setNewsletterError] = useState<string | null>(null);
@@ -157,13 +169,16 @@ export default function DynamicHomepageRenderer({
     onClick: isPreview ? (e: React.MouseEvent) => e.preventDefault() : undefined,
   });
 
-  // Reusable Hover & Click-to-Upload Photo Frame
+  // Click-to-Select Photo Frame -> Opens Left Element Editor Panel
   const renderEditablePhoto = (
     post: EditorialPost,
     containerClass: string,
     compactOverlay = false,
     badge?: string
   ) => {
+    const photoKey = `post-photo:${post.id}`;
+    const isSelected = isPreview && selectedElementKey === photoKey;
+
     const imgEl = (
       <img
         src={post.imageUrl}
@@ -172,24 +187,28 @@ export default function DynamicHomepageRenderer({
       />
     );
 
-    if (isPreview && onEditPostPhoto) {
+    if (isPreview && onSelectPostPhoto) {
       return (
         <div
           role="button"
           tabIndex={0}
-          title="Click to change or upload photo"
+          title="Click to replace or upload photo in left panel"
           onClick={(e) => {
             e.stopPropagation();
-            onEditPostPhoto(post);
+            onSelectPostPhoto(post);
           }}
           onKeyDown={(e) => {
             if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault();
               e.stopPropagation();
-              onEditPostPhoto(post);
+              onSelectPostPhoto(post);
             }
           }}
-          className={`group/photo relative block cursor-pointer overflow-hidden bg-sky-soft ${containerClass}`}
+          className={`group/photo relative block cursor-pointer overflow-hidden bg-sky-soft transition-all ${containerClass} ${
+            isSelected
+              ? 'ring-2 ring-forest ring-offset-1'
+              : 'hover:ring-2 hover:ring-sky-jersey'
+          }`}
         >
           {imgEl}
           {badge && (
@@ -244,37 +263,69 @@ export default function DynamicHomepageRenderer({
     );
   };
 
-  // Reusable Hover & Click-to-Edit Inline Text
+  // Click-to-Select Text -> Opens Left Panel (Replace Text + Change Color)
   const renderEditablePostText = (
     post: EditorialPost,
     field: 'title' | 'excerpt' | 'tag' | 'author',
+    defaultColor: string,
     className: string,
-    style?: CSSProperties,
     asLink = false
   ) => {
     const value = post[field];
+    const resolvedColor =
+      field === 'title'
+        ? post.titleColor || defaultColor
+        : field === 'excerpt'
+          ? post.excerptColor || defaultColor
+          : field === 'author'
+            ? post.authorColor || defaultColor
+            : post.iconColor || defaultColor;
 
-    if (isPreview && onEditPostText) {
+    const elementKey = `post-text:${post.id}:${field}`;
+    const isSelected = isPreview && selectedElementKey === elementKey;
+
+    const labelMap = {
+      title: 'Article Headline',
+      excerpt: 'Article Summary',
+      tag: 'Category Micro-Tag',
+      author: 'Author Name',
+    };
+
+    if (isPreview && onSelectPostText) {
       return (
         <span
-          contentEditable
-          suppressContentEditableWarning
-          title="Click to edit text inline"
-          onClick={(e) => e.stopPropagation()}
+          role="button"
+          tabIndex={0}
+          title={`Click to edit ${labelMap[field]} & color in left panel`}
+          onClick={(e) => {
+            e.stopPropagation();
+            onSelectPostText({
+              kind: 'post-text',
+              postId: post.id,
+              field,
+              label: labelMap[field],
+              text: value,
+              color: resolvedColor,
+            });
+          }}
           onKeyDown={(e) => {
-            if (e.key === 'Enter' && field !== 'excerpt') {
+            if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault();
-              e.currentTarget.blur();
+              e.stopPropagation();
+              onSelectPostText({
+                kind: 'post-text',
+                postId: post.id,
+                field,
+                label: labelMap[field],
+                text: value,
+                color: resolvedColor,
+              });
             }
           }}
-          onBlur={(e) => {
-            const next = e.currentTarget.textContent?.trim() ?? '';
-            if (next && next !== value) {
-              onEditPostText(post.id, field, next);
-            }
-          }}
-          style={style}
-          className={`inline-block cursor-text rounded-[2px] outline-none transition-colors hover:bg-sky-soft/70 hover:outline hover:outline-1 hover:outline-dashed hover:outline-sky-jersey focus:bg-sky-soft focus:outline-2 focus:outline-forest ${className}`}
+          style={{ color: resolvedColor }}
+          className={`inline-block cursor-pointer rounded-[3px] px-0.5 transition-all hover:bg-sky-soft/75 hover:outline hover:outline-1 hover:outline-dashed hover:outline-sky-jersey ${
+            isSelected ? 'bg-sky-soft outline outline-2 outline-forest' : ''
+          } ${className}`}
         >
           {value}
         </span>
@@ -283,56 +334,78 @@ export default function DynamicHomepageRenderer({
 
     if (asLink) {
       return (
-        <Link {...renderLinkProps(post.href)} className={className} style={style}>
+        <Link
+          {...renderLinkProps(post.href)}
+          className={className}
+          style={{ color: resolvedColor }}
+        >
           {value}
         </Link>
       );
     }
 
     return (
-      <span className={className} style={style}>
+      <span className={className} style={{ color: resolvedColor }}>
         {value}
       </span>
     );
   };
 
-  // Reusable Hover & Click-to-Edit Block Title / Subtitle
+  // Click-to-Select Block Title / Subtitle -> Opens Left Panel (Replace Text + Color)
   const renderEditableBlockText = (
     block: HomepageBlock,
     field: 'title' | 'subtitle',
     fallbackValue: string,
-    className: string,
-    style?: CSSProperties
+    defaultColor: string,
+    className: string
   ) => {
     const value = block[field] || fallbackValue;
-    if (isPreview && onEditBlockText) {
+    const elementKey = `block-text:${block.id}:${field}`;
+    const isSelected = isPreview && selectedElementKey === elementKey;
+
+    if (isPreview && onSelectBlockText) {
       return (
         <span
-          contentEditable
-          suppressContentEditableWarning
-          title="Click to edit heading inline"
-          onClick={(e) => e.stopPropagation()}
+          role="button"
+          tabIndex={0}
+          title="Click to edit heading text & color in left panel"
+          onClick={(e) => {
+            e.stopPropagation();
+            onSelectBlockText({
+              kind: 'block-text',
+              blockId: block.id,
+              field,
+              label: field === 'title' ? 'Section Title' : 'Section Subtitle',
+              text: value,
+              color: defaultColor,
+            });
+          }}
           onKeyDown={(e) => {
-            if (e.key === 'Enter') {
+            if (e.key === 'Enter' || e.key === ' ') {
               e.preventDefault();
-              e.currentTarget.blur();
+              e.stopPropagation();
+              onSelectBlockText({
+                kind: 'block-text',
+                blockId: block.id,
+                field,
+                label: field === 'title' ? 'Section Title' : 'Section Subtitle',
+                text: value,
+                color: defaultColor,
+              });
             }
           }}
-          onBlur={(e) => {
-            const next = e.currentTarget.textContent?.trim() ?? '';
-            if (next && next !== value) {
-              onEditBlockText(block.id, field, next);
-            }
-          }}
-          style={style}
-          className={`inline-block cursor-text rounded-[2px] outline-none transition-colors hover:outline hover:outline-1 hover:outline-dashed hover:outline-sky-jersey focus:outline-2 focus:outline-forest ${className}`}
+          style={{ color: defaultColor }}
+          className={`inline-block cursor-pointer rounded-[3px] px-0.5 transition-all hover:bg-sky-soft/60 hover:outline hover:outline-1 hover:outline-dashed hover:outline-sky-jersey ${
+            isSelected ? 'bg-sky-soft/90 outline outline-2 outline-forest' : ''
+          } ${className}`}
         >
           {value}
         </span>
       );
     }
+
     return (
-      <span className={className} style={style}>
+      <span className={className} style={{ color: defaultColor }}>
         {value}
       </span>
     );
@@ -342,28 +415,32 @@ export default function DynamicHomepageRenderer({
   const renderCategoryTag = (post: EditorialPost, defaultAccent: string) => {
     const iconName = post.icon || getCategoryIconName(post.category);
     const iconColor = post.iconColor || defaultAccent;
+    const iconKey = `post-icon:${post.id}`;
+    const isSelected = isPreview && selectedElementKey === iconKey;
 
     return (
       <div
         className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-[0.08em]"
         style={{ color: iconColor }}
       >
-        {isPreview && onEditPostIcon ? (
+        {isPreview && onSelectPostIcon ? (
           <button
             type="button"
-            title="Click to change icon & color"
+            title="Click to change icon & color in left panel"
             onClick={(e) => {
               e.stopPropagation();
-              onEditPostIcon(post);
+              onSelectPostIcon(post);
             }}
-            className="inline-flex cursor-pointer items-center justify-center rounded p-0.5 transition-all hover:scale-125 hover:bg-sky-soft hover:ring-1 hover:ring-sky-jersey"
+            className={`inline-flex cursor-pointer items-center justify-center rounded p-0.5 transition-all hover:scale-125 hover:bg-sky-soft hover:ring-1 hover:ring-sky-jersey ${
+              isSelected ? 'bg-sky-soft ring-2 ring-forest' : ''
+            }`}
           >
             <MaterialIcon name={iconName} size={14} style={{ color: iconColor }} />
           </button>
         ) : (
           <MaterialIcon name={iconName} size={13} style={{ color: iconColor }} />
         )}
-        {renderEditablePostText(post, 'tag', '', { color: iconColor })}
+        {renderEditablePostText(post, 'tag', iconColor, '')}
       </div>
     );
   };
@@ -378,21 +455,24 @@ export default function DynamicHomepageRenderer({
   ) => {
     const isTransparent = block.styles.headerBg === 'transparent';
     const isCentered = block.alignment === 'center';
-
     const iconColor = isTransparent
       ? block.styles.accentColor
       : block.styles.titleColor;
+    const iconKey = `block-icon:${block.id}`;
+    const isIconSelected = isPreview && selectedElementKey === iconKey;
 
     const iconNode =
-      isPreview && onEditBlockIcon ? (
+      isPreview && onSelectBlockIcon ? (
         <button
           type="button"
-          title="Click to change section icon & color"
+          title="Click to change section icon & color in left panel"
           onClick={(e) => {
             e.stopPropagation();
-            onEditBlockIcon(block);
+            onSelectBlockIcon(block);
           }}
-          className="inline-flex cursor-pointer items-center justify-center rounded p-0.5 transition-all hover:scale-125 hover:bg-sky-soft/40 hover:ring-1 hover:ring-sky-jersey"
+          className={`inline-flex cursor-pointer items-center justify-center rounded p-0.5 transition-all hover:scale-125 hover:bg-sky-soft/40 hover:ring-1 hover:ring-sky-jersey ${
+            isIconSelected ? 'bg-sky-soft ring-2 ring-forest' : ''
+          }`}
         >
           <MaterialIcon name={block.icon} size={18} style={{ color: iconColor }} />
         </button>
@@ -412,16 +492,13 @@ export default function DynamicHomepageRenderer({
         >
           <div className="flex items-center gap-2">
             {iconNode}
-            <h2
-              className="text-base font-bold uppercase tracking-wider @md:text-lg"
-              style={{ color: block.styles.titleColor }}
-            >
+            <h2 className="text-base font-bold uppercase tracking-wider @md:text-lg">
               {renderEditableBlockText(
                 block,
                 field,
                 fallbackLabel || block.title,
-                'hover-underline-white',
-                { color: block.styles.titleColor }
+                block.styles.titleColor,
+                'hover-underline-white'
               )}
             </h2>
           </div>
@@ -446,16 +523,13 @@ export default function DynamicHomepageRenderer({
       >
         <div className="flex shrink-0 items-center gap-1.5">
           {iconNode}
-          <h2
-            className="text-sm font-bold uppercase tracking-[0.08em] @md:text-base"
-            style={{ color: block.styles.titleColor }}
-          >
+          <h2 className="text-sm font-bold uppercase tracking-[0.08em] @md:text-base">
             {renderEditableBlockText(
               block,
               field,
               fallbackLabel || block.title,
-              '',
-              { color: block.styles.titleColor }
+              block.styles.titleColor,
+              ''
             )}
           </h2>
         </div>
@@ -478,7 +552,7 @@ export default function DynamicHomepageRenderer({
     );
   };
 
-  // LAYOUT 1: Lifehacker TOP STORIES + LATEST Sidebar
+  // LAYOUT 1: TOP STORIES + LATEST
   const renderTopStoriesHero = (block: HomepageBlock) => {
     const feed = filterPostsByCategory(effectivePosts, block.category);
     const mainStory = feed[0] ?? DEFAULT_EDITORIAL_POSTS[0];
@@ -506,29 +580,34 @@ export default function DynamicHomepageRenderer({
 
             <div className="mt-3.5 space-y-2">
               {renderCategoryTag(mainStory, block.styles.accentColor)}
-              <h3
-                className="text-xl font-bold leading-snug tracking-tight @md:text-2xl"
-                style={{ color: primaryText }}
-              >
+              <h3 className="text-xl font-bold leading-snug tracking-tight @md:text-2xl">
                 {renderEditablePostText(
                   mainStory,
                   'title',
+                  primaryText,
                   'transition-opacity duration-150 group-hover:opacity-80',
-                  { color: primaryText },
                   true
                 )}
               </h3>
-              <p className="text-sm leading-relaxed" style={{ color: block.styles.bodyColor }}>
-                {renderEditablePostText(mainStory, 'excerpt', '', {
-                  color: block.styles.bodyColor,
-                })}
+              <p className="text-sm leading-relaxed">
+                {renderEditablePostText(
+                  mainStory,
+                  'excerpt',
+                  block.styles.bodyColor,
+                  ''
+                )}
               </p>
               <div
                 className="flex items-center gap-2 text-xs"
                 style={{ color: block.styles.bodyColor }}
               >
                 <MaterialIcon name="person" size={14} />
-                {renderEditablePostText(mainStory, 'author', 'font-medium')}
+                {renderEditablePostText(
+                  mainStory,
+                  'author',
+                  block.styles.bodyColor,
+                  'font-medium'
+                )}
                 <span aria-hidden="true">·</span>
                 <span>{mainStory.date}</span>
               </div>
@@ -541,15 +620,12 @@ export default function DynamicHomepageRenderer({
                 {renderEditablePhoto(story, 'aspect-[16/10] w-full')}
                 <div className="mt-2.5 space-y-1.5">
                   {renderCategoryTag(story, block.styles.accentColor)}
-                  <h4
-                    className="text-base font-bold leading-snug"
-                    style={{ color: primaryText }}
-                  >
+                  <h4 className="text-base font-bold leading-snug">
                     {renderEditablePostText(
                       story,
                       'title',
+                      primaryText,
                       'transition-opacity duration-150 group-hover:opacity-80',
-                      { color: primaryText },
                       true
                     )}
                   </h4>
@@ -558,7 +634,12 @@ export default function DynamicHomepageRenderer({
                     style={{ color: block.styles.bodyColor }}
                   >
                     <MaterialIcon name="person" size={13} />
-                    {renderEditablePostText(story, 'author', '')}
+                    {renderEditablePostText(
+                      story,
+                      'author',
+                      block.styles.bodyColor,
+                      ''
+                    )}
                   </div>
                 </div>
               </article>
@@ -583,15 +664,12 @@ export default function DynamicHomepageRenderer({
               >
                 <div className="min-w-0 flex-1 space-y-1">
                   {renderCategoryTag(item, block.styles.accentColor)}
-                  <h4
-                    className="text-[13px] font-bold leading-snug"
-                    style={{ color: primaryText }}
-                  >
+                  <h4 className="text-[13px] font-bold leading-snug">
                     {renderEditablePostText(
                       item,
                       'title',
+                      primaryText,
                       'transition-opacity duration-150 group-hover:opacity-80',
-                      { color: primaryText },
                       true
                     )}
                   </h4>
@@ -604,11 +682,7 @@ export default function DynamicHomepageRenderer({
                   </div>
                 </div>
 
-                {renderEditablePhoto(
-                  item,
-                  'h-[62px] w-[86px] shrink-0',
-                  true
-                )}
+                {renderEditablePhoto(item, 'h-[62px] w-[86px] shrink-0', true)}
               </article>
             ))}
           </div>
@@ -617,7 +691,7 @@ export default function DynamicHomepageRenderer({
     );
   };
 
-  // LAYOUT 2: TRENDING NOW 5-Column Strip
+  // LAYOUT 2: TRENDING NOW 5-Col Strip
   const renderTrendingStrip = (block: HomepageBlock) => {
     const pool = filterPostsByCategory(effectivePosts, block.category);
     const trending = pool.filter((p) => p.trending);
@@ -634,15 +708,12 @@ export default function DynamicHomepageRenderer({
               {renderEditablePhoto(item, 'aspect-[16/10] w-full', true)}
               <div className="mt-2.5 space-y-1">
                 {renderCategoryTag(item, block.styles.accentColor)}
-                <h3
-                  className="text-[13px] font-bold leading-snug"
-                  style={{ color: primaryText }}
-                >
+                <h3 className="text-[13px] font-bold leading-snug">
                   {renderEditablePostText(
                     item,
                     'title',
+                    primaryText,
                     'transition-opacity duration-150 group-hover:opacity-80',
-                    { color: primaryText },
                     true
                   )}
                 </h3>
@@ -651,7 +722,12 @@ export default function DynamicHomepageRenderer({
                   style={{ color: block.styles.bodyColor }}
                 >
                   <MaterialIcon name="person" size={12} />
-                  {renderEditablePostText(item, 'author', '')}
+                  {renderEditablePostText(
+                    item,
+                    'author',
+                    block.styles.bodyColor,
+                    ''
+                  )}
                 </div>
               </div>
             </article>
@@ -661,7 +737,7 @@ export default function DynamicHomepageRenderer({
     );
   };
 
-  // LAYOUT 3: FEATURED SERIES (Top 8+4 + Bottom 3-Col)
+  // LAYOUT 3: FEATURED SERIES
   const renderFeaturedSeries = (block: HomepageBlock) => {
     const pool = filterPostsByCategory(effectivePosts, block.category);
     const featuredPool = pool.filter((p) => p.featured);
@@ -681,15 +757,12 @@ export default function DynamicHomepageRenderer({
             {renderEditablePhoto(leadStory, 'aspect-[16/9] w-full')}
             <div className="mt-3 space-y-1.5">
               {renderCategoryTag(leadStory, block.styles.accentColor)}
-              <h3
-                className="text-xl font-bold leading-snug @md:text-2xl"
-                style={{ color: primaryText }}
-              >
+              <h3 className="text-xl font-bold leading-snug @md:text-2xl">
                 {renderEditablePostText(
                   leadStory,
                   'title',
+                  primaryText,
                   'transition-opacity duration-150 group-hover:opacity-80',
-                  { color: primaryText },
                   true
                 )}
               </h3>
@@ -698,7 +771,12 @@ export default function DynamicHomepageRenderer({
                 style={{ color: block.styles.bodyColor }}
               >
                 <MaterialIcon name="person" size={13} />
-                {renderEditablePostText(leadStory, 'author', '')}
+                {renderEditablePostText(
+                  leadStory,
+                  'author',
+                  block.styles.bodyColor,
+                  ''
+                )}
                 <span aria-hidden="true">·</span>
                 <span>{leadStory.date}</span>
               </div>
@@ -709,30 +787,34 @@ export default function DynamicHomepageRenderer({
             {renderEditablePhoto(sideStory, 'aspect-[16/10] w-full')}
             <div className="mt-3 space-y-1.5">
               {renderCategoryTag(sideStory, block.styles.accentColor)}
-              <h3
-                className="text-base font-bold leading-snug"
-                style={{ color: primaryText }}
-              >
+              <h3 className="text-base font-bold leading-snug">
                 {renderEditablePostText(
                   sideStory,
                   'title',
+                  primaryText,
                   'transition-opacity duration-150 group-hover:opacity-80',
-                  { color: primaryText },
                   true
                 )}
               </h3>
-              <p
-                className="text-xs leading-relaxed"
-                style={{ color: block.styles.bodyColor }}
-              >
-                {renderEditablePostText(sideStory, 'excerpt', '')}
+              <p className="text-xs leading-relaxed">
+                {renderEditablePostText(
+                  sideStory,
+                  'excerpt',
+                  block.styles.bodyColor,
+                  ''
+                )}
               </p>
               <div
                 className="flex items-center gap-2 text-[11px]"
                 style={{ color: block.styles.bodyColor }}
               >
                 <MaterialIcon name="person" size={12} />
-                {renderEditablePostText(sideStory, 'author', '')}
+                {renderEditablePostText(
+                  sideStory,
+                  'author',
+                  block.styles.bodyColor,
+                  ''
+                )}
                 <span aria-hidden="true">·</span>
                 <span>{sideStory.date}</span>
               </div>
@@ -746,15 +828,12 @@ export default function DynamicHomepageRenderer({
               {renderEditablePhoto(item, 'aspect-[16/10] w-full')}
               <div className="mt-2.5 space-y-1">
                 {renderCategoryTag(item, block.styles.accentColor)}
-                <h4
-                  className="text-sm font-bold leading-snug"
-                  style={{ color: primaryText }}
-                >
+                <h4 className="text-sm font-bold leading-snug">
                   {renderEditablePostText(
                     item,
                     'title',
+                    primaryText,
                     'transition-opacity duration-150 group-hover:opacity-80',
-                    { color: primaryText },
                     true
                   )}
                 </h4>
@@ -763,7 +842,12 @@ export default function DynamicHomepageRenderer({
                   style={{ color: block.styles.bodyColor }}
                 >
                   <MaterialIcon name="person" size={12} />
-                  {renderEditablePostText(item, 'author', '')}
+                  {renderEditablePostText(
+                    item,
+                    'author',
+                    block.styles.bodyColor,
+                    ''
+                  )}
                   <span aria-hidden="true">·</span>
                   <span>{item.date}</span>
                 </div>
@@ -775,7 +859,7 @@ export default function DynamicHomepageRenderer({
     );
   };
 
-  // LAYOUT 4: OUR MISSION / OUR TEAM Bordered Trust Box
+  // LAYOUT 4: MISSION SPLIT
   const renderMissionSplit = (block: HomepageBlock) => {
     const dark = isDarkColor(block.styles.containerBg);
     const primaryText = dark ? '#F8FAFC' : '#0F172A';
@@ -791,13 +875,14 @@ export default function DynamicHomepageRenderer({
         <div className="grid grid-cols-1 gap-8 @md:grid-cols-2">
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-3">
-              <h2
-                className="text-sm font-bold uppercase tracking-[0.08em] @md:text-base"
-                style={{ color: primaryText }}
-              >
-                {renderEditableBlockText(block, 'title', 'Our Mission', '', {
-                  color: primaryText,
-                })}
+              <h2 className="text-sm font-bold uppercase tracking-[0.08em] @md:text-base">
+                {renderEditableBlockText(
+                  block,
+                  'title',
+                  'Our Mission',
+                  primaryText,
+                  ''
+                )}
               </h2>
               <Link
                 {...renderLinkProps('/about')}
@@ -820,16 +905,13 @@ export default function DynamicHomepageRenderer({
 
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-3">
-              <h2
-                className="text-sm font-bold uppercase tracking-[0.08em] @md:text-base"
-                style={{ color: primaryText }}
-              >
+              <h2 className="text-sm font-bold uppercase tracking-[0.08em] @md:text-base">
                 {renderEditableBlockText(
                   block,
                   'subtitle',
                   'Our Testing Team',
-                  '',
-                  { color: primaryText }
+                  primaryText,
+                  ''
                 )}
               </h2>
               <Link
@@ -854,7 +936,7 @@ export default function DynamicHomepageRenderer({
     );
   };
 
-  // LAYOUT 5: CATEGORY SPOTLIGHT (1 Big Left + 4 Thumbnail-Left Rows)
+  // LAYOUT 5: CATEGORY SPOTLIGHT
   const renderCategorySpotlight = (block: HomepageBlock) => {
     const feed = filterPostsByCategory(effectivePosts, block.category);
     const leadStory = feed[0] ?? DEFAULT_EDITORIAL_POSTS[0];
@@ -871,30 +953,34 @@ export default function DynamicHomepageRenderer({
             {renderEditablePhoto(leadStory, 'aspect-[16/10] w-full')}
             <div className="mt-3.5 space-y-2">
               {renderCategoryTag(leadStory, block.styles.accentColor)}
-              <h3
-                className="text-xl font-bold leading-snug @md:text-2xl"
-                style={{ color: primaryText }}
-              >
+              <h3 className="text-xl font-bold leading-snug @md:text-2xl">
                 {renderEditablePostText(
                   leadStory,
                   'title',
+                  primaryText,
                   'transition-opacity duration-150 group-hover:opacity-80',
-                  { color: primaryText },
                   true
                 )}
               </h3>
-              <p
-                className="text-sm leading-relaxed"
-                style={{ color: block.styles.bodyColor }}
-              >
-                {renderEditablePostText(leadStory, 'excerpt', '')}
+              <p className="text-sm leading-relaxed">
+                {renderEditablePostText(
+                  leadStory,
+                  'excerpt',
+                  block.styles.bodyColor,
+                  ''
+                )}
               </p>
               <div
                 className="flex items-center gap-1.5 text-xs"
                 style={{ color: block.styles.bodyColor }}
               >
                 <MaterialIcon name="person" size={14} />
-                {renderEditablePostText(leadStory, 'author', '')}
+                {renderEditablePostText(
+                  leadStory,
+                  'author',
+                  block.styles.bodyColor,
+                  ''
+                )}
               </div>
             </div>
           </article>
@@ -905,22 +991,15 @@ export default function DynamicHomepageRenderer({
                 key={story.id}
                 className="group flex items-start gap-3.5 py-3.5 first:pt-0 last:pb-0"
               >
-                {renderEditablePhoto(
-                  story,
-                  'h-[72px] w-[112px] shrink-0',
-                  true
-                )}
+                {renderEditablePhoto(story, 'h-[72px] w-[112px] shrink-0', true)}
                 <div className="min-w-0 flex-1 space-y-1">
                   {renderCategoryTag(story, block.styles.accentColor)}
-                  <h4
-                    className="text-[13px] font-bold leading-snug"
-                    style={{ color: primaryText }}
-                  >
+                  <h4 className="text-[13px] font-bold leading-snug">
                     {renderEditablePostText(
                       story,
                       'title',
+                      primaryText,
                       'transition-opacity duration-150 group-hover:opacity-80',
-                      { color: primaryText },
                       true
                     )}
                   </h4>
@@ -929,7 +1008,12 @@ export default function DynamicHomepageRenderer({
                     style={{ color: block.styles.bodyColor }}
                   >
                     <MaterialIcon name="person" size={12} />
-                    {renderEditablePostText(story, 'author', '')}
+                    {renderEditablePostText(
+                      story,
+                      'author',
+                      block.styles.bodyColor,
+                      ''
+                    )}
                   </div>
                 </div>
               </article>
@@ -962,30 +1046,34 @@ export default function DynamicHomepageRenderer({
               <div className="flex flex-1 flex-col justify-between space-y-3 p-4">
                 <div className="space-y-1.5">
                   {renderCategoryTag(card, block.styles.accentColor)}
-                  <h3
-                    className="text-base font-bold leading-snug"
-                    style={{ color: primaryText }}
-                  >
+                  <h3 className="text-base font-bold leading-snug">
                     {renderEditablePostText(
                       card,
                       'title',
+                      primaryText,
                       'transition-opacity duration-150 group-hover:opacity-80',
-                      { color: primaryText },
                       true
                     )}
                   </h3>
-                  <p
-                    className="text-xs leading-relaxed"
-                    style={{ color: block.styles.bodyColor }}
-                  >
-                    {renderEditablePostText(card, 'excerpt', '')}
+                  <p className="text-xs leading-relaxed">
+                    {renderEditablePostText(
+                      card,
+                      'excerpt',
+                      block.styles.bodyColor,
+                      ''
+                    )}
                   </p>
                 </div>
                 <div
                   className="flex items-center justify-between pt-2 text-[11px]"
                   style={{ color: block.styles.bodyColor }}
                 >
-                  {renderEditablePostText(card, 'author', '')}
+                  {renderEditablePostText(
+                    card,
+                    'author',
+                    block.styles.bodyColor,
+                    ''
+                  )}
                   <span className="font-mono">{card.readTime}</span>
                 </div>
               </div>
@@ -996,7 +1084,7 @@ export default function DynamicHomepageRenderer({
     );
   };
 
-  // LAYOUT 7: 3×2 Benchmark & Payout Data Matrix
+  // LAYOUT 7: 3×2 Benchmark Matrix
   const renderBenchmarkMatrix = (block: HomepageBlock) => {
     const filtered = resolveCategoryBenchmarks(block.category, benchmarks);
     const dark = isDarkColor(block.styles.containerBg);
@@ -1087,11 +1175,11 @@ export default function DynamicHomepageRenderer({
         >
           <button
             type="button"
-            disabled={!isPreview || !onEditBlockIcon}
+            disabled={!isPreview || !onSelectBlockIcon}
             onClick={(e) => {
-              if (!isPreview || !onEditBlockIcon) return;
+              if (!isPreview || !onSelectBlockIcon) return;
               e.stopPropagation();
-              onEditBlockIcon(block);
+              onSelectBlockIcon(block);
             }}
             title={isPreview ? 'Click to change icon & color' : undefined}
             className="mb-3 flex h-10 w-10 items-center justify-center rounded-full border border-white/50 bg-white/15 transition-transform hover:scale-110"
@@ -1102,22 +1190,24 @@ export default function DynamicHomepageRenderer({
               style={{ color: block.styles.titleColor }}
             />
           </button>
-          <h2
-            className="hover-underline-white text-xl font-bold tracking-tight @md:text-2xl"
-            style={{ color: block.styles.titleColor }}
-          >
-            {renderEditableBlockText(block, 'title', block.title, '', {
-              color: block.styles.titleColor,
-            })}
+          <h2 className="hover-underline-white text-xl font-bold tracking-tight @md:text-2xl">
+            {renderEditableBlockText(
+              block,
+              'title',
+              block.title,
+              block.styles.titleColor,
+              ''
+            )}
           </h2>
           {block.subtitle && (
-            <p
-              className="mt-2 max-w-xl text-sm leading-relaxed"
-              style={{ color: block.styles.bodyColor }}
-            >
-              {renderEditableBlockText(block, 'subtitle', block.subtitle, '', {
-                color: block.styles.bodyColor,
-              })}
+            <p className="mt-2 max-w-xl text-sm leading-relaxed">
+              {renderEditableBlockText(
+                block,
+                'subtitle',
+                block.subtitle,
+                block.styles.bodyColor,
+                ''
+              )}
             </p>
           )}
 
@@ -1169,25 +1259,6 @@ export default function DynamicHomepageRenderer({
               {newsletterError}
             </p>
           )}
-
-          <div
-            className={`mt-4 flex flex-wrap gap-2 text-[11px] font-semibold text-white/95 ${
-              isCentered ? 'justify-center' : 'justify-start'
-            }`}
-          >
-            <span className="inline-flex items-center gap-1 rounded-full border border-white/40 bg-white/15 px-3 py-0.5">
-              <MaterialIcon name="smart_toy" size={13} className="text-white" />
-              <span>AI &amp; Automation</span>
-            </span>
-            <span className="inline-flex items-center gap-1 rounded-full border border-white/40 bg-white/15 px-3 py-0.5">
-              <MaterialIcon name="dns" size={13} className="text-white" />
-              <span>Hosting 2027</span>
-            </span>
-            <span className="inline-flex items-center gap-1 rounded-full border border-white/40 bg-white/15 px-3 py-0.5">
-              <MaterialIcon name="payments" size={13} className="text-white" />
-              <span>CPA &amp; Make Money</span>
-            </span>
-          </div>
         </div>
       </div>
     );
