@@ -7,6 +7,7 @@ import { Menu, Sparkles, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Vaso, VasoGroup } from 'vaso';
 import EditorialBriefModal from '@/components/EditorialBriefModal';
+import MaterialIcon from '@/components/MaterialIcon';
 
 const PRIMARY_NAV = [
   { href: '/evaluations', label: 'Evaluations' },
@@ -16,11 +17,11 @@ const PRIMARY_NAV = [
 ];
 
 const TOPIC_SUBNAV = [
-  { href: '/#ai-automation', label: 'AI & Automation' },
-  { href: '/#hosting', label: 'Best Hosting 2027' },
-  { href: '/#make-money', label: 'Make Money & CPA' },
-  { href: '/benchmarks', label: '2027 Price Ledger' },
-  { href: '/evaluations', label: 'Deep Audits' },
+  { href: '/#ai-automation', label: 'AI & Automation', icon: 'smart_toy' },
+  { href: '/#hosting', label: 'Best Hosting 2027', icon: 'dns' },
+  { href: '/#make-money', label: 'Make Money & CPA', icon: 'payments' },
+  { href: '/benchmarks', label: '2027 Price Ledger', icon: 'table_chart' },
+  { href: '/evaluations', label: 'Deep Audits', icon: 'verified' },
 ];
 
 export default function SiteHeader() {
@@ -234,14 +235,19 @@ export default function SiteHeader() {
             aria-label="Topics"
             className="mx-auto flex max-w-[1200px] items-center justify-between gap-6 overflow-x-auto px-6 py-2.5"
           >
-            <div className="flex items-center gap-6">
+            <div className="flex items-center gap-5">
               {TOPIC_SUBNAV.map((topic) => (
                 <Link
                   key={topic.label}
                   href={topic.href}
-                  className="shrink-0 whitespace-nowrap text-xs font-semibold tracking-wide text-ink-muted transition-colors duration-150 hover:text-forest"
+                  className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap text-xs font-semibold tracking-wide text-ink-muted transition-colors duration-150 hover:text-forest"
                 >
-                  {topic.label}
+                  <MaterialIcon
+                    name={topic.icon}
+                    size={15}
+                    className="text-sky-border"
+                  />
+                  <span>{topic.label}</span>
                 </Link>
               ))}
             </div>

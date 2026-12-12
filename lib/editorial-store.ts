@@ -1,3 +1,5 @@
+import fs from 'fs';
+import path from 'path';
 import {
   COMMERCIAL_INDEX_BENCHMARKS,
   LEAD_EVALUATION,
@@ -5,6 +7,35 @@ import {
   type BenchmarkRow,
   type EditorialEvaluation,
 } from '@/lib/editorial-data';
+import {
+  cloneHomepageBlocks,
+  DEFAULT_HOMEPAGE_BLOCKS,
+  validateHomepageBlocks,
+  type HomepageBlockConfig,
+} from '@/lib/homepage-blocks';
+
+const LAYOUT_FILE_PATH = path.join(process.cwd(), '.data', 'homepage-layout.json');
+
+function readBlocksFromDisk(): HomepageBlockConfig[] | null {
+  try {
+    if (!fs.existsSync(LAYOUT_FILE_PATH)) return null;
+    const raw = fs.readFileSync(LAYOUT_FILE_PATH, 'utf8');
+    const parsed = JSON.parse(raw) as unknown;
+    const validated = validateHomepageBlocks(parsed);
+    return validated.ok ? validated.blocks : null;
+  } catch {
+    return null;
+  }
+}
+
+function writeBlocksToDisk(blocks: HomepageBlockConfig[]): void {
+  try {
+    fs.mkdirSync(path.dirname(LAYOUT_FILE_PATH), { recursive: true });
+    fs.writeFileSync(LAYOUT_FILE_PATH, JSON.stringify(blocks, null, 2), 'utf8');
+  } catch {
+    // Gracefully fall back to in-memory persistence on read-only runtimes
+  }
+}
 
 export interface SiteConfigRecord {
   adsensePublisherId: string;
@@ -16,6 +47,7 @@ interface EditorialStoreState {
   benchmarks: BenchmarkRow[];
   leadEvaluation: EditorialEvaluation;
   siteConfig: SiteConfigRecord;
+  homepageBlocks: HomepageBlockConfig[];
 }
 
 const globalForStore = globalThis as unknown as {
@@ -36,6 +68,8 @@ function getStore(): EditorialStoreState {
         issueLabel: PUBLICATION_META.issueLabel,
         editionPeriod: PUBLICATION_META.editionPeriod,
       },
+      homepageBlocks:
+        readBlocksFromDisk() ?? cloneHomepageBlocks(DEFAULT_HOMEPAGE_BLOCKS),
     };
   }
   return globalForStore.__index2027Store;
@@ -88,4 +122,27 @@ export function updateSiteConfig(partial: Partial<SiteConfigRecord>): SiteConfig
     ...partial,
   };
   return store.siteConfig;
+}
+
+export function getHomepageBlocks(): HomepageBlockConfig[] {
+  const store = getStore();
+  if (!store.homepageBlocks || store.homepageBlocks.length === 0) {
+    store.homepageBlocks =
+      readBlocksFromDisk() ?? cloneHomepageBlocks(DEFAULT_HOMEPAGE_BLOCKS);
+  }
+  return cloneHomepageBlocks(store.homepageBlocks);
+}
+
+export function updateHomepageBlocks(
+  blocks: HomepageBlockConfig[]
+): HomepageBlockConfig[] {
+  const store = getStore();
+  store.homepageBlocks = cloneHomepageBlocks(blocks);
+  writeBlocksToDisk(store.homepageBlocks);
+  return cloneHomepageBlocks(store.homepageBlocks);
+}
+
+export function resetHomepageBlocks(): HomepageBlockConfig[] {
+  const defaults = cloneHomepageBlocks(DEFAULT_HOMEPAGE_BLOCKS);
+  return updateHomepageBlocks(defaults);
 }

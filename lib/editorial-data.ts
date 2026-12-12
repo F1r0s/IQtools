@@ -450,3 +450,37 @@ export const CATEGORY_SHOWCASES: CategoryShowcaseSection[] = [
     ],
   },
 ];
+
+export interface CategorizedEditorialItem extends EditorialCardItem {
+  categoryGroup:
+    | 'AI & Automation'
+    | 'Best Hosting in 2027'
+    | 'Make Money & CPA Networks'
+    | 'Latest 2027 Guides';
+  isFeatured?: boolean;
+}
+
+export const ALL_EDITORIAL_ARTICLES: CategorizedEditorialItem[] = [
+  ...CATEGORY_SHOWCASES.flatMap((section) => {
+    const group: CategorizedEditorialItem['categoryGroup'] =
+      section.id === 'ai-automation'
+        ? 'AI & Automation'
+        : section.id === 'hosting-2027'
+          ? 'Best Hosting in 2027'
+          : 'Make Money & CPA Networks';
+
+    return [
+      { ...section.lead, categoryGroup: group, isFeatured: true },
+      ...section.items.map((item) => ({
+        ...item,
+        categoryGroup: group,
+        isFeatured: false,
+      })),
+    ];
+  }),
+  ...LATEST_BRIEFINGS.map((item, idx) => ({
+    ...item,
+    categoryGroup: 'Latest 2027 Guides' as const,
+    isFeatured: idx === 0,
+  })),
+];
