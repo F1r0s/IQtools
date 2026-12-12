@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { FileText } from 'lucide-react';
+import EditableSlot from '@/components/EditableSlot';
 import { getLeadEvaluation } from '@/lib/editorial-store';
 
 export const metadata: Metadata = {
@@ -42,12 +43,20 @@ export default function EvaluationsPage() {
         <div className="flex items-start gap-3">
           <FileText className="mt-1.5 h-6 w-6 shrink-0 text-forest" aria-hidden="true" />
           <div className="space-y-2.5">
-            <h1 className="max-w-4xl font-serif text-3xl font-semibold leading-tight tracking-tight text-ink [text-wrap:balance] sm:text-4xl">
-              {lead.title}
-            </h1>
-            <p className="max-w-3xl text-base leading-relaxed text-ink-muted">
-              {lead.subtitle}
-            </p>
+            <EditableSlot
+              pageKey="evaluations"
+              slotKey="title"
+              as="h1"
+              defaultText={lead.title}
+              className="max-w-4xl font-serif text-3xl font-semibold leading-tight tracking-tight text-ink [text-wrap:balance] sm:text-4xl"
+            />
+            <EditableSlot
+              pageKey="evaluations"
+              slotKey="subtitle"
+              as="p"
+              defaultText={lead.subtitle}
+              className="max-w-3xl text-base leading-relaxed text-ink-muted"
+            />
           </div>
         </div>
 
@@ -64,16 +73,15 @@ export default function EvaluationsPage() {
 
       <div className="grid grid-cols-1 gap-10 py-10 lg:grid-cols-12">
         <div className="space-y-6 lg:col-span-8">
-          <p className="max-w-prose font-serif text-lg leading-[1.8] text-ink first-letter:float-left first-letter:mr-3 first-letter:mt-1 first-letter:font-serif first-letter:text-5xl first-letter:font-semibold first-letter:leading-none first-letter:text-forest">
-            {lead.bodyParagraphs[0]}
-          </p>
-          {lead.bodyParagraphs.slice(1).map((paragraph, idx) => (
-            <p
+          {lead.bodyParagraphs.map((paragraph, idx) => (
+            <EditableSlot
               key={idx}
+              pageKey="evaluations"
+              slotKey={`body-${idx}`}
+              as="p"
+              defaultText={paragraph}
               className="max-w-prose font-serif text-lg leading-[1.8] text-ink"
-            >
-              {paragraph}
-            </p>
+            />
           ))}
 
           <div className="border-t border-b border-stone-rule py-6">
@@ -98,12 +106,20 @@ export default function EvaluationsPage() {
 
         <aside className="space-y-6 lg:col-span-4">
           <div className="space-y-2 border border-stone-rule bg-limestone p-5">
-            <h2 className="text-xs font-semibold text-ink">
-              Testing Environment
-            </h2>
-            <p className="text-xs leading-relaxed text-ink-muted">
-              {lead.methodologySummary}
-            </p>
+            <EditableSlot
+              pageKey="evaluations"
+              slotKey="sidebar-title"
+              as="h2"
+              defaultText="Testing Environment"
+              className="text-xs font-semibold text-ink"
+            />
+            <EditableSlot
+              pageKey="evaluations"
+              slotKey="sidebar-body"
+              as="p"
+              defaultText={lead.methodologySummary}
+              className="text-xs leading-relaxed text-ink-muted"
+            />
             <Link
               href="/methodology"
               className="inline-block pt-1 text-xs font-semibold text-forest underline underline-offset-4"

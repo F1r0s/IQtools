@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { TableProperties } from 'lucide-react';
 import BenchmarkLedgerClient from '@/components/BenchmarkLedgerClient';
+import EditableSlot from '@/components/EditableSlot';
 import { getBenchmarks } from '@/lib/editorial-store';
 
 export const metadata: Metadata = {
@@ -21,12 +22,20 @@ export default function BenchmarksPage() {
             aria-hidden="true"
           />
           <div className="space-y-2">
-            <h1 className="font-serif text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
-              Commercial Benchmark Ledger
-            </h1>
-            <p className="max-w-3xl text-base text-ink-muted">
-              Verified monthly pricing, unit execution rates, and self-hosting availability across audited 2027 software platforms.
-            </p>
+            <EditableSlot
+              pageKey="benchmarks"
+              slotKey="title"
+              as="h1"
+              defaultText="Commercial Benchmark Ledger"
+              className="font-serif text-3xl font-semibold tracking-tight text-ink sm:text-4xl"
+            />
+            <EditableSlot
+              pageKey="benchmarks"
+              slotKey="subtitle"
+              as="p"
+              defaultText="Verified monthly pricing, unit execution rates, and self-hosting availability across audited 2027 software platforms."
+              className="max-w-3xl text-base text-ink-muted"
+            />
           </div>
         </div>
       </header>

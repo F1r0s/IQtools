@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { Scale } from 'lucide-react';
+import EditableSlot from '@/components/EditableSlot';
 import { METHODOLOGY_PILLARS } from '@/lib/editorial-data';
 
 export const metadata: Metadata = {
@@ -15,12 +16,20 @@ export default function MethodologyPage() {
         <div className="flex items-start gap-3">
           <Scale className="mt-1.5 h-6 w-6 shrink-0 text-forest" aria-hidden="true" />
           <div className="space-y-2">
-            <h1 className="font-serif text-3xl font-semibold tracking-tight text-ink sm:text-4xl">
-              Testing Methodology & Verification Standards
-            </h1>
-            <p className="max-w-3xl text-base text-ink-muted">
-              Standardized billing audits, reproducible production workloads, and strict separation between editorial verdicts and affiliate revenue.
-            </p>
+            <EditableSlot
+              pageKey="methodology"
+              slotKey="title"
+              as="h1"
+              defaultText="Testing Methodology & Verification Standards"
+              className="font-serif text-3xl font-semibold tracking-tight text-ink sm:text-4xl"
+            />
+            <EditableSlot
+              pageKey="methodology"
+              slotKey="subtitle"
+              as="p"
+              defaultText="Standardized billing audits, reproducible production workloads, and strict separation between editorial verdicts and affiliate revenue."
+              className="max-w-3xl text-base text-ink-muted"
+            />
           </div>
         </div>
       </header>
@@ -33,15 +42,20 @@ export default function MethodologyPage() {
               idx >= 2 ? 'md:border-t md:border-stone-rule' : ''
             }`}
           >
-            <h2 className="font-serif text-xl font-semibold text-ink">
-              <span className="mr-2 font-mono text-base tabular-nums text-forest">
-                {pillar.index}.
-              </span>
-              {pillar.title}
-            </h2>
-            <p className="max-w-prose text-sm leading-relaxed text-ink-muted">
-              {pillar.description}
-            </p>
+            <EditableSlot
+              pageKey="methodology"
+              slotKey={`pillar-title-${idx}`}
+              as="h2"
+              defaultText={`${pillar.index}. ${pillar.title}`}
+              className="font-serif text-xl font-semibold text-ink"
+            />
+            <EditableSlot
+              pageKey="methodology"
+              slotKey={`pillar-desc-${idx}`}
+              as="p"
+              defaultText={pillar.description}
+              className="max-w-prose text-sm leading-relaxed text-ink-muted"
+            />
           </div>
         ))}
       </div>
