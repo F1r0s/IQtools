@@ -29,6 +29,11 @@ import {
   type HomepageBlock,
 } from '@/lib/homepage-layout-schema';
 import {
+  cloneDefaultNavbarConfig,
+  loadStoredNavbarConfig,
+  type NavbarConfig,
+} from '@/lib/navbar-schema';
+import {
   LOCAL_POSTS_STORAGE_KEY,
   cloneDefaultPosts,
   sanitizePosts,
@@ -121,6 +126,9 @@ export default function AdminWorkspaceClient() {
     cloneDefaultBlocks()
   );
   const [posts, setPosts] = useState<EditorialPost[]>(() => cloneDefaultPosts());
+  const [navbarConfig, setNavbarConfig] = useState<NavbarConfig>(() =>
+    cloneDefaultNavbarConfig()
+  );
 
   // Benchmark quick-add form
   const [toolName, setToolName] = useState('');
@@ -174,6 +182,7 @@ export default function AdminWorkspaceClient() {
 
   async function hydrateWorkspace(bearerToken: string, mode: 'server' | 'static') {
     setPosts(loadLocalPosts());
+    setNavbarConfig(loadStoredNavbarConfig());
 
     if (mode === 'static') {
       setLayoutBlocks(loadLocalBlocks());
@@ -406,6 +415,7 @@ export default function AdminWorkspaceClient() {
     const bundle = {
       exportedAt: new Date().toISOString(),
       siteConfig,
+      navbarConfig,
       blocks: layoutBlocks,
       posts,
       benchmarks,
@@ -760,7 +770,10 @@ export default function AdminWorkspaceClient() {
               benchmarks={benchmarks}
               siteConfig={siteConfig}
               posts={posts}
+              navbarConfig={navbarConfig}
               onBlocksSaved={(saved) => setLayoutBlocks(saved)}
+              onPostsChange={(nextPosts) => setPosts(nextPosts)}
+              onNavbarChange={(nextNav) => setNavbarConfig(nextNav)}
             />
           )}
 

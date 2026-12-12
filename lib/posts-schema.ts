@@ -16,6 +16,8 @@ export interface EditorialPost {
   href: string;
   imageUrl: string;
   badge?: string;
+  icon?: string;
+  iconColor?: string;
   featured?: boolean;
   trending?: boolean;
   status: 'published' | 'draft';
@@ -350,12 +352,22 @@ export function sanitizePosts(input: unknown): EditorialPost[] | null {
         typeof raw.imageUrl === 'string' &&
         (raw.imageUrl.startsWith('https://') ||
           raw.imageUrl.startsWith('http://') ||
-          raw.imageUrl.startsWith('/'))
+          raw.imageUrl.startsWith('/') ||
+          raw.imageUrl.startsWith('data:image/'))
           ? raw.imageUrl.trim()
           : `https://picsum.photos/seed/${id}/800/500`,
       badge:
         typeof raw.badge === 'string' && raw.badge.trim().length > 0
           ? raw.badge.trim().slice(0, 32)
+          : undefined,
+      icon:
+        typeof raw.icon === 'string' && /^[a-z0-9_]{2,32}$/.test(raw.icon.trim())
+          ? raw.icon.trim()
+          : undefined,
+      iconColor:
+        typeof raw.iconColor === 'string' &&
+        /^#[0-9a-fA-F]{3,8}$/.test(raw.iconColor.trim())
+          ? raw.iconColor.trim()
           : undefined,
       featured: Boolean(raw.featured),
       trending: Boolean(raw.trending),

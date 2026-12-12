@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Wifi, Battery, Signal } from 'lucide-react';
 
 export type PreviewDevice = 'desktop' | 'tablet' | 'mobile';
 
@@ -22,7 +23,7 @@ export default function ViewportPreviewFrame({
   const stageRef = useRef<HTMLDivElement | null>(null);
   const contentRef = useRef<HTMLDivElement | null>(null);
   const [stageWidth, setStageWidth] = useState<number>(1000);
-  const [contentHeight, setContentHeight] = useState<number>(900);
+  const [contentHeight, setContentHeight] = useState<number>(960);
 
   const targetWidth = DEVICE_WIDTHS[device];
 
@@ -57,46 +58,90 @@ export default function ViewportPreviewFrame({
   const available = Math.max(300, stageWidth - 32);
   const scale = Math.min(1, available / targetWidth);
   const scaledWidth = Math.round(targetWidth * scale);
-  const scaledHeight = Math.max(420, Math.round(contentHeight * scale));
+  const scaledHeight = Math.max(480, Math.round(contentHeight * scale));
   const zoomPercent = Math.round(scale * 100);
 
   return (
-    <div ref={stageRef} className="w-full overflow-x-hidden bg-[#EEF3F8] p-4">
+    <div ref={stageRef} className="w-full overflow-x-hidden bg-[#E9F0F7] p-4">
       {/* Device Readout Bar */}
-      <div className="mb-3 flex items-center justify-between text-[11px] font-mono text-ink-muted">
+      <div className="mb-3 flex items-center justify-between font-mono text-[11px] text-ink-muted">
         <div className="flex items-center gap-2">
           <span className="inline-flex h-2 w-2 rounded-full bg-sky-jersey" />
-          <span className="uppercase font-semibold text-ink">{device}</span>
+          <span className="font-semibold uppercase text-ink">{device}</span>
           <span>·</span>
-          <span>{targetWidth}px canvas</span>
+          <span>{targetWidth}px true device width</span>
         </div>
-        <span>{zoomPercent}% scale</span>
+        <span>{zoomPercent}% zoom</span>
       </div>
 
-      {/* Centered Scaled Device Viewport */}
+      {/* Centered Scaled Device Frame */}
       <div className="flex justify-center">
         <div
-          style={{
-            width: `${scaledWidth}px`,
-            height: `${scaledHeight}px`,
-          }}
-          className={`relative overflow-hidden border border-stone-rule bg-white shadow-md transition-[width] duration-200 ${
+          style={{ width: `${scaledWidth}px` }}
+          className={`overflow-hidden border bg-white shadow-lg transition-[width] duration-200 ${
             device === 'mobile'
-              ? 'rounded-[24px] ring-4 ring-slate-800/10'
+              ? 'rounded-[32px] border-[6px] border-[#1E293B]'
               : device === 'tablet'
-                ? 'rounded-[14px] ring-2 ring-slate-800/10'
-                : 'rounded-[4px]'
+                ? 'rounded-[20px] border-[5px] border-[#1E293B]'
+                : 'rounded-[8px] border-stone-rule'
           }`}
         >
+          {/* Realistic Device Chrome Top Bar */}
+          {device === 'desktop' && (
+            <div className="flex items-center justify-between border-b border-stone-rule bg-[#F8FAFC] px-3 py-2">
+              <div className="flex items-center gap-1.5">
+                <span className="h-2.5 w-2.5 rounded-full bg-slate-300" />
+                <span className="h-2.5 w-2.5 rounded-full bg-slate-300" />
+                <span className="h-2.5 w-2.5 rounded-full bg-slate-300" />
+              </div>
+              <div className="rounded bg-white px-6 py-0.5 font-mono text-[10px] text-ink-muted ring-1 ring-stone-rule">
+                https://iqtools.com
+              </div>
+              <div className="w-10" />
+            </div>
+          )}
+
+          {device === 'tablet' && (
+            <div className="flex items-center justify-between border-b border-stone-rule bg-[#0F172A] px-4 py-1.5 text-[10px] font-medium text-white">
+              <span>9:41</span>
+              <span className="font-mono text-slate-300">iqtools.com</span>
+              <div className="flex items-center gap-1.5">
+                <Wifi className="h-3 w-3" aria-hidden="true" />
+                <Battery className="h-3.5 w-3.5" aria-hidden="true" />
+              </div>
+            </div>
+          )}
+
+          {device === 'mobile' && (
+            <div className="flex items-center justify-between bg-[#0F172A] px-5 py-2 text-[10px] font-semibold text-white">
+              <span>9:41</span>
+              <span className="h-3.5 w-20 rounded-full bg-black" />
+              <div className="flex items-center gap-1">
+                <Signal className="h-3 w-3" aria-hidden="true" />
+                <Wifi className="h-3 w-3" aria-hidden="true" />
+                <Battery className="h-3.5 w-3.5" aria-hidden="true" />
+              </div>
+            </div>
+          )}
+
+          {/* Scaled True-Width Content Viewport */}
           <div
-            ref={contentRef}
             style={{
-              width: `${targetWidth}px`,
-              transform: `scale(${scale})`,
-              transformOrigin: 'top left',
+              width: `${scaledWidth}px`,
+              height: `${scaledHeight}px`,
             }}
+            className="relative overflow-hidden bg-white"
           >
-            {children}
+            <div
+              ref={contentRef}
+              style={{
+                width: `${targetWidth}px`,
+                transform: `scale(${scale})`,
+                transformOrigin: 'top left',
+              }}
+            >
+              {children}
+            </div>
           </div>
         </div>
       </div>
