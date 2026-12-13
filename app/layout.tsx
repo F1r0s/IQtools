@@ -1,6 +1,5 @@
 import type { Metadata } from 'next';
-import SiteHeader from '@/components/SiteHeader';
-import SiteFooter from '@/components/SiteFooter';
+import PublicChromeShell from '@/components/PublicChromeShell';
 import './globals.css';
 
 const siteUrl =
@@ -88,9 +87,7 @@ export default function RootLayout({
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData) }}
         />
-        <SiteHeader />
-        <main className="flex-1">{children}</main>
-        <SiteFooter />
+        <PublicChromeShell>{children}</PublicChromeShell>
       </body>
     </html>
   );

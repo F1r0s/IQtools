@@ -3,21 +3,21 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowDown,
+  ArrowLeft,
   ArrowUp,
   Check,
+  ChevronRight,
   Code2,
   Copy,
   Eye,
   EyeOff,
-  FileEdit,
   GripVertical,
   ImagePlus,
-  Layers,
+  Maximize2,
+  Minimize2,
   Monitor,
+  MoreVertical,
   Navigation,
-  Palette,
-  PanelLeftClose,
-  PanelLeftOpen,
   Plus,
   RotateCcw,
   Save,
@@ -25,6 +25,7 @@ import {
   Tablet,
   Trash2,
   Type,
+  Undo2,
   Upload,
 } from 'lucide-react';
 import DynamicHomepageRenderer from '@/components/DynamicHomepageRenderer';
@@ -87,7 +88,7 @@ interface AdminPageBuilderProps {
   onNavbarChange?: (config: NavbarConfig) => void;
 }
 
-type InspectorTab = 'element' | 'blocks' | 'settings' | 'navbar';
+type PanelView = 'overview' | 'block' | 'element' | 'navbar';
 
 type SelectedElement =
   | {
@@ -186,6 +187,9 @@ export default function AdminPageBuilder({
   const [activePage, setActivePage] = useState<EditablePageKey>('home');
   const [pageOverrides, setPageOverrides] = useState<PageOverridesMap>({});
   const [blocks, setBlocks] = useState<HomepageBlock[]>(initialBlocks);
+  const [undoStack, setUndoStack] = useState<HomepageBlock[][]>([]);
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+
   const [localNavbar, setLocalNavbar] = useState<NavbarConfig>(
     () => navbarConfig ?? cloneDefaultNavbarConfig()
   );
@@ -194,11 +198,13 @@ export default function AdminPageBuilder({
   );
   const [selectedElement, setSelectedElement] =
     useState<SelectedElement | null>(null);
-  const [inspectorOpen, setInspectorOpen] = useState(true);
-  const [inspectorTab, setInspectorTab] = useState<InspectorTab>('blocks');
+  const [panelView, setPanelView] = useState<PanelView>('overview');
+  const [fullScreenPreview, setFullScreenPreview] = useState(false);
+
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [device, setDevice] = useState<PreviewDevice>('desktop');
   const [showAddMenu, setShowAddMenu] = useState(false);
+  const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showJson, setShowJson] = useState(false);
   const [uploadBusy, setUploadBusy] = useState(false);
   const [uploadError, setUploadError] = useState<string | null>(null);
@@ -214,11 +220,28 @@ export default function AdminPageBuilder({
   const selectedBlock =
     blocks.find((b) => b.id === selectedBlockId) ?? blocks[0] ?? null;
 
+  function pushUndoSnapshot(snapshot: HomepageBlock[]) {
+    setUndoStack((prev) => [
+      ...prev.slice(-14),
+      snapshot.map((b) => ({ ...b, styles: { ...b.styles } })),
+    ]);
+  }
+
+  function handleUndo() {
+    if (undoStack.length === 0) return;
+    const previous = undoStack[undoStack.length - 1];
+    setUndoStack((prev) => prev.slice(0, -1));
+    setBlocks(previous);
+    setHasUnsavedChanges(true);
+    setStatusMessage('Undid last layout change.');
+  }
+
   function updateNavbar(updater: (prev: NavbarConfig) => NavbarConfig) {
     const next = updater(activeNavbar);
     setLocalNavbar(next);
     onNavbarChange?.(next);
     saveStoredNavbarConfig(next);
+    setHasUnsavedChanges(true);
     setStatusMessage(null);
   }
 
@@ -230,6 +253,7 @@ export default function AdminPageBuilder({
     } catch {
       // Ignore storage quota errors
     }
+    setHasUnsavedChanges(true);
   }
 
   function updatePageSlotLive(
@@ -242,29 +266,32 @@ export default function AdminPageBuilder({
       savePageOverrides(next);
       return next;
     });
+    setHasUnsavedChanges(true);
     setStatusMessage(null);
   }
 
   function openElementInspector(el: SelectedElement) {
     setSelectedElement(el);
     setUploadError(null);
-    setInspectorOpen(true);
-    setInspectorTab('element');
+    setFullScreenPreview(false);
+    setPanelView('element');
   }
 
-  function selectBlock(id: string, switchToSettings = false) {
+  function openBlockEditor(id: string) {
     setSelectedBlockId(id);
-    if (switchToSettings) {
-      setInspectorOpen(true);
-      setInspectorTab('settings');
-    }
+    setSelectedElement(null);
+    setFullScreenPreview(false);
+    setPanelView('block');
   }
 
   function updateBlock(
     id: string,
-    updater: (block: HomepageBlock) => HomepageBlock
+    updater: (block: HomepageBlock) => HomepageBlock,
+    recordUndo = false
   ) {
+    if (recordUndo) pushUndoSnapshot(blocks);
     setBlocks((prev) => prev.map((b) => (b.id === id ? updater(b) : b)));
+    setHasUnsavedChanges(true);
     setStatusMessage(null);
     setErrorMessage(null);
   }
@@ -289,7 +316,7 @@ export default function AdminPageBuilder({
       updatePostsLive((prev) =>
         prev.map((p) => (p.id === postId ? { ...p, imageUrl: dataUrl } : p))
       );
-      setStatusMessage('Photo uploaded and applied! Click Publish to save.');
+      setStatusMessage('Photo uploaded! Click Publish to save.');
     } catch (err) {
       setUploadError(
         err instanceof Error ? err.message : 'Unable to upload photo.'
@@ -310,15 +337,18 @@ export default function AdminPageBuilder({
             ? 'Latest 2027 Guides'
             : 'All';
 
+    pushUndoSnapshot(blocks);
     const created = createNewHomepageBlock(layout, defaultCategory);
     setBlocks((prev) => [...prev, created]);
     setActivePage('home');
-    selectBlock(created.id, true);
+    openBlockEditor(created.id);
     setShowAddMenu(false);
-    setStatusMessage(`Added "${created.title}". Click Publish Layout to push live.`);
+    setHasUnsavedChanges(true);
+    setStatusMessage(`Added "${created.title}" section.`);
   }
 
   function handleDuplicateBlock(block: HomepageBlock) {
+    pushUndoSnapshot(blocks);
     const copy: HomepageBlock = {
       ...block,
       id: `block-${Math.random().toString(36).slice(2, 7)}`,
@@ -330,28 +360,32 @@ export default function AdminPageBuilder({
     const next = [...blocks];
     next.splice(index + 1, 0, copy);
     setBlocks(next);
-    selectBlock(copy.id, false);
+    setSelectedBlockId(copy.id);
+    setHasUnsavedChanges(true);
   }
 
   function handleDeleteBlock(id: string) {
     if (blocks.length <= 1) {
-      setErrorMessage('Keep at least one block on the homepage.');
+      setErrorMessage('Keep at least one section on the homepage.');
       return;
     }
+    pushUndoSnapshot(blocks);
     const next = blocks.filter((b) => b.id !== id);
     setBlocks(next);
-    if (selectedBlockId === id) {
-      setSelectedBlockId(next[0]?.id ?? null);
-    }
+    setSelectedBlockId(next[0]?.id ?? null);
+    setPanelView('overview');
+    setHasUnsavedChanges(true);
   }
 
   function handleMoveBlock(index: number, direction: -1 | 1) {
     const target = index + direction;
     if (target < 0 || target >= blocks.length) return;
+    pushUndoSnapshot(blocks);
     const next = [...blocks];
     const [moved] = next.splice(index, 1);
     next.splice(target, 0, moved);
     setBlocks(next);
+    setHasUnsavedChanges(true);
   }
 
   function handleDropOnBlock(targetId: string) {
@@ -359,11 +393,13 @@ export default function AdminPageBuilder({
     const fromIndex = blocks.findIndex((b) => b.id === draggedId);
     const toIndex = blocks.findIndex((b) => b.id === targetId);
     if (fromIndex === -1 || toIndex === -1) return;
+    pushUndoSnapshot(blocks);
     const next = [...blocks];
     const [moved] = next.splice(fromIndex, 1);
     next.splice(toIndex, 0, moved);
     setBlocks(next);
     setDraggedId(null);
+    setHasUnsavedChanges(true);
   }
 
   async function handlePublishLayout() {
@@ -390,9 +426,8 @@ export default function AdminPageBuilder({
 
       if (storageMode === 'static') {
         onBlocksSaved(blocks);
-        setStatusMessage(
-          'Published! All page texts, colors, uploaded photos, navbar, and layout blocks are saved live.'
-        );
+        setHasUnsavedChanges(false);
+        setStatusMessage('All changes published and saved!');
         return;
       }
 
@@ -409,13 +444,14 @@ export default function AdminPageBuilder({
         error?: string;
       };
       if (!res.ok || !data.blocks) {
-        setErrorMessage(data.error || 'Failed to save homepage layout.');
+        setErrorMessage(data.error || 'Failed to publish layout.');
         return;
       }
 
       setBlocks(data.blocks);
       onBlocksSaved(data.blocks);
-      setStatusMessage('Published live across all IQTools pages!');
+      setHasUnsavedChanges(false);
+      setStatusMessage('All changes published live across IQTools!');
     } catch {
       setErrorMessage('Network error while publishing.');
     } finally {
@@ -427,8 +463,10 @@ export default function AdminPageBuilder({
     setSaving(true);
     setErrorMessage(null);
     setStatusMessage(null);
+    setShowMoreMenu(false);
 
     try {
+      pushUndoSnapshot(blocks);
       const defaultNav = cloneDefaultNavbarConfig();
       setLocalNavbar(defaultNav);
       onNavbarChange?.(defaultNav);
@@ -446,8 +484,10 @@ export default function AdminPageBuilder({
         setBlocks(defaults);
         setSelectedBlockId(defaults[0]?.id ?? null);
         setSelectedElement(null);
+        setPanelView('overview');
         onBlocksSaved(defaults);
-        setStatusMessage('Restored default IQTools pages, layout & navbar.');
+        setHasUnsavedChanges(false);
+        setStatusMessage('Restored default IQTools design.');
         return;
       }
 
@@ -463,8 +503,10 @@ export default function AdminPageBuilder({
         setBlocks(data.blocks);
         setSelectedBlockId(data.blocks[0]?.id ?? null);
         setSelectedElement(null);
+        setPanelView('overview');
         onBlocksSaved(data.blocks);
-        setStatusMessage('Restored default IQTools pages, layout & navbar.');
+        setHasUnsavedChanges(false);
+        setStatusMessage('Restored default IQTools design.');
       }
     } catch {
       setErrorMessage('Network error while resetting.');
@@ -473,21 +515,9 @@ export default function AdminPageBuilder({
     }
   }
 
-  // Render Left Panel Content for Clicked Element (Text + Color / Photo Upload / Icon + Color)
+  // Element Editor Body (Text + Color / Upload Photo / Icon + Color)
   const renderElementEditor = () => {
-    if (!selectedElement) {
-      return (
-        <div className="space-y-2 p-5 text-center text-xs text-ink-muted">
-          <FileEdit className="mx-auto h-6 w-6 text-sky-border" />
-          <p className="font-semibold text-ink">No element selected yet</p>
-          <p>
-            Click any <strong>text</strong>, <strong>photo</strong>, or{' '}
-            <strong>icon</strong> on the preview canvas to edit its text, color,
-            or upload a new image here.
-          </p>
-        </div>
-      );
-    }
+    if (!selectedElement) return null;
 
     if (selectedElement.type === 'post-text') {
       const post = posts.find((p) => p.id === selectedElement.postId);
@@ -510,16 +540,14 @@ export default function AdminPageBuilder({
 
       return (
         <div className="space-y-4 p-4">
-          <div className="flex items-center gap-2 border-b border-stone-rule pb-2.5">
+          <div className="flex items-center gap-2 text-xs font-bold text-ink">
             <Type className="h-4 w-4 text-forest" />
-            <span className="text-xs font-bold text-ink">
-              Edit {selectedElement.label}
-            </span>
+            <span>Editing: {selectedElement.label}</span>
           </div>
 
           <div className="space-y-1.5">
             <label className="block text-[11px] font-bold text-ink">
-              Replace Text
+              Text Content
             </label>
             <textarea
               rows={selectedElement.field === 'excerpt' ? 4 : 3}
@@ -552,7 +580,9 @@ export default function AdminPageBuilder({
                 onChange={(e) =>
                   updatePostsLive((prev) =>
                     prev.map((p) =>
-                      p.id === post.id ? { ...p, [colorField]: e.target.value } : p
+                      p.id === post.id
+                        ? { ...p, [colorField]: e.target.value }
+                        : p
                     )
                   )
                 }
@@ -564,7 +594,9 @@ export default function AdminPageBuilder({
                 onChange={(e) =>
                   updatePostsLive((prev) =>
                     prev.map((p) =>
-                      p.id === post.id ? { ...p, [colorField]: e.target.value } : p
+                      p.id === post.id
+                        ? { ...p, [colorField]: e.target.value }
+                        : p
                     )
                   )
                 }
@@ -610,16 +642,14 @@ export default function AdminPageBuilder({
 
       return (
         <div className="space-y-4 p-4">
-          <div className="flex items-center gap-2 border-b border-stone-rule pb-2.5">
+          <div className="flex items-center gap-2 text-xs font-bold text-ink">
             <Type className="h-4 w-4 text-forest" />
-            <span className="text-xs font-bold text-ink">
-              Edit {selectedElement.label}
-            </span>
+            <span>Editing: {selectedElement.label}</span>
           </div>
 
           <div className="space-y-1.5">
             <label className="block text-[11px] font-bold text-ink">
-              Replace Text
+              Text Content
             </label>
             <textarea
               rows={3}
@@ -688,13 +718,11 @@ export default function AdminPageBuilder({
 
       return (
         <div className="space-y-4 p-4">
-          <div className="flex items-center justify-between border-b border-stone-rule pb-2.5">
-            <div className="flex items-center gap-2">
+          <div className="flex items-center justify-between text-xs font-bold text-ink">
+            <span className="inline-flex items-center gap-1.5">
               <Type className="h-4 w-4 text-forest" />
-              <span className="text-xs font-bold text-ink">
-                {selectedElement.label}
-              </span>
-            </div>
+              <span>{selectedElement.label}</span>
+            </span>
             <span className="font-mono text-[10px] uppercase text-forest">
               /{selectedElement.pageKey}
             </span>
@@ -702,7 +730,7 @@ export default function AdminPageBuilder({
 
           <div className="space-y-1.5">
             <label className="block text-[11px] font-bold text-ink">
-              Replace Text
+              Text Content
             </label>
             <textarea
               rows={4}
@@ -782,11 +810,9 @@ export default function AdminPageBuilder({
 
       return (
         <div className="space-y-4 p-4">
-          <div className="flex items-center gap-2 border-b border-stone-rule pb-2.5">
+          <div className="flex items-center gap-2 text-xs font-bold text-ink">
             <ImagePlus className="h-4 w-4 text-forest" />
-            <span className="text-xs font-bold text-ink">
-              Replace Photo
-            </span>
+            <span>Replace Photo</span>
           </div>
 
           <div className="overflow-hidden border border-stone-rule bg-limestone">
@@ -809,7 +835,7 @@ export default function AdminPageBuilder({
               type="button"
               disabled={uploadBusy}
               onClick={() => photoUploadRef.current?.click()}
-              className="flex w-full items-center justify-center gap-2 border-2 border-dashed border-sky-border bg-sky-soft/60 px-3 py-3 text-xs font-bold text-forest transition-colors hover:bg-sky-soft disabled:opacity-60"
+              className="flex w-full items-center justify-center gap-2 border-2 border-dashed border-sky-border bg-sky-soft/60 px-3 py-3 text-xs font-bold text-forest hover:bg-sky-soft disabled:opacity-60"
             >
               <Upload className="h-4 w-4" aria-hidden="true" />
               <span>
@@ -844,7 +870,7 @@ export default function AdminPageBuilder({
       );
     }
 
-    // Icon & Color Editor (Post Icon or Block Icon)
+    // Icon & Color Editor
     const isPostIcon = selectedElement.type === 'post-icon';
     const post = isPostIcon
       ? posts.find((p) => p.id === selectedElement.postId)
@@ -878,15 +904,13 @@ export default function AdminPageBuilder({
 
     return (
       <div className="space-y-4 p-4">
-        <div className="flex items-center gap-2 border-b border-stone-rule pb-2.5">
+        <div className="flex items-center gap-2 text-xs font-bold text-ink">
           <MaterialIcon
             name={currentIcon}
             size={18}
             style={{ color: currentColor }}
           />
-          <span className="text-xs font-bold text-ink">
-            Edit Icon &amp; Color — {selectedElement.label}
-          </span>
+          <span>Icon &amp; Color — {selectedElement.label}</span>
         </div>
 
         <div className="space-y-2">
@@ -962,112 +986,63 @@ export default function AdminPageBuilder({
 
   return (
     <div className="space-y-4">
-      {/* Top Builder Bar with All-Pages Selector + PC/Tablet/Mobile Switcher */}
+      {/* ONE Calm WordPress Top Bar (4 Clear Controls + Quiet More Menu) */}
       <div className="flex flex-wrap items-center justify-between gap-3 border border-stone-rule bg-white px-4 py-2.5">
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setInspectorOpen((prev) => !prev)}
-            className="inline-flex items-center gap-1.5 border border-stone-rule bg-limestone px-3 py-1.5 text-xs font-semibold text-ink hover:border-forest hover:text-forest"
-          >
-            {inspectorOpen ? (
-              <PanelLeftClose className="h-3.5 w-3.5" aria-hidden="true" />
-            ) : (
-              <PanelLeftOpen className="h-3.5 w-3.5" aria-hidden="true" />
-            )}
-            <span>{inspectorOpen ? 'Hide Panel' : 'Show Panel'}</span>
-          </button>
-
-          {/* All Pages Selector */}
-          <div className="flex items-center gap-1.5 border border-sky-border bg-sky-soft/60 px-2.5 py-1">
-            <span className="text-[11px] font-bold text-forest">Page:</span>
+        <div className="flex flex-wrap items-center gap-2.5">
+          {/* Page Selector */}
+          <div className="flex items-center gap-1.5 border border-stone-rule bg-limestone px-2.5 py-1.5">
+            <span className="text-[11px] font-bold text-ink-muted">Page:</span>
             <select
-              aria-label="Select page to edit"
+              aria-label="Select page to customize"
               value={activePage}
               onChange={(e) => {
                 const nextPage = e.target.value as EditablePageKey;
                 setActivePage(nextPage);
                 setSelectedElement(null);
-                if (nextPage !== 'home') {
-                  setInspectorTab('element');
-                }
+                setPanelView('overview');
               }}
               className="bg-transparent text-xs font-bold text-ink focus:outline-none"
             >
               {EDITABLE_PAGES.map((p) => (
                 <option key={p.key} value={p.key}>
-                  {p.label} ({p.path})
+                  {p.label}
                 </option>
               ))}
             </select>
           </div>
 
-          {activePage === 'home' && (
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setShowAddMenu((prev) => !prev)}
-                className="inline-flex items-center gap-1.5 border border-forest bg-forest px-3 py-1.5 text-xs font-semibold text-white hover:bg-forest-hover"
-              >
-                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Add Section</span>
-              </button>
-
-              {showAddMenu && (
-                <div className="absolute left-0 top-full z-40 mt-2 max-h-[70vh] w-80 overflow-y-auto border border-stone-rule bg-white p-2 shadow-xl">
-                  <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-ink-muted">
-                    Choose Organized Layout Preset
-                  </div>
-                  <div className="mt-1 space-y-1">
-                    {LAYOUT_PRESETS.map((preset) => (
-                      <button
-                        key={preset.id}
-                        type="button"
-                        onClick={() => handleAddBlock(preset.id)}
-                        className="flex w-full flex-col items-start gap-0.5 px-2.5 py-2 text-left hover:bg-sky-soft"
-                      >
-                        <div className="flex w-full items-center justify-between text-xs font-semibold text-ink">
-                          <span>{preset.name}</span>
-                          <span className="rounded bg-sky-soft px-1.5 py-0.5 font-mono text-[10px] text-forest">
-                            {preset.badge}
-                          </span>
-                        </div>
-                        <span className="text-[11px] leading-snug text-ink-muted">
-                          {preset.description}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          <button
-            type="button"
-            onClick={() => setShowJson((prev) => !prev)}
-            className={`inline-flex items-center gap-1.5 border px-2.5 py-1.5 text-xs font-semibold ${
-              showJson
-                ? 'border-ink bg-ink text-white'
-                : 'border-stone-rule bg-white text-ink hover:border-forest'
+          {/* Save Status Indicator */}
+          <span
+            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+              hasUnsavedChanges
+                ? 'bg-amber-50 text-amber-700 ring-1 ring-amber-200'
+                : 'bg-sky-soft text-forest'
             }`}
           >
-            <Code2 className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>JSON</span>
-          </button>
+            {hasUnsavedChanges ? (
+              <span>Unsaved changes</span>
+            ) : (
+              <>
+                <Check className="h-3 w-3" />
+                <span>Saved</span>
+              </>
+            )}
+          </span>
 
+          {/* Simple 1-Click Undo */}
           <button
             type="button"
-            disabled={saving}
-            onClick={handleResetLayout}
-            className="inline-flex items-center gap-1.5 border border-stone-rule bg-white px-2.5 py-1.5 text-xs font-semibold text-ink-muted hover:border-ink hover:text-ink disabled:opacity-50"
+            disabled={undoStack.length === 0}
+            onClick={handleUndo}
+            title="Undo last layout change"
+            className="inline-flex items-center gap-1 border border-stone-rule bg-white px-2.5 py-1.5 text-xs font-semibold text-ink hover:border-forest disabled:opacity-35"
           >
-            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Reset</span>
+            <Undo2 className="h-3.5 w-3.5" aria-hidden="true" />
+            <span>Undo</span>
           </button>
         </div>
 
-        {/* True PC / Tablet / Mobile Switcher + Publish */}
+        {/* Right Side: Device Switcher + Full-Screen + Quiet More + Publish */}
         <div className="flex flex-wrap items-center gap-2">
           <div
             role="group"
@@ -1103,12 +1078,71 @@ export default function AdminPageBuilder({
 
           <button
             type="button"
+            onClick={() => setFullScreenPreview((prev) => !prev)}
+            className={`inline-flex items-center gap-1.5 border px-3 py-1.5 text-xs font-semibold transition-colors ${
+              fullScreenPreview
+                ? 'border-forest bg-sky-soft text-forest'
+                : 'border-stone-rule bg-white text-ink hover:border-forest'
+            }`}
+          >
+            {fullScreenPreview ? (
+              <>
+                <Minimize2 className="h-3.5 w-3.5" />
+                <span>Show Controls</span>
+              </>
+            ) : (
+              <>
+                <Maximize2 className="h-3.5 w-3.5" />
+                <span>Full Preview</span>
+              </>
+            )}
+          </button>
+
+          {/* Quiet More Menu (Hides JSON & Reset) */}
+          <div className="relative">
+            <button
+              type="button"
+              aria-label="More options"
+              onClick={() => setShowMoreMenu((prev) => !prev)}
+              className="flex h-8 w-8 items-center justify-center border border-stone-rule bg-white text-ink-muted hover:border-ink hover:text-ink"
+            >
+              <MoreVertical className="h-4 w-4" />
+            </button>
+
+            {showMoreMenu && (
+              <div className="absolute right-0 top-full z-40 mt-1.5 w-48 border border-stone-rule bg-white py-1 shadow-lg">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setShowJson((prev) => !prev);
+                    setShowMoreMenu(false);
+                  }}
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-ink hover:bg-sky-soft"
+                >
+                  <Code2 className="h-3.5 w-3.5 text-forest" />
+                  <span>{showJson ? 'Hide JSON Code' : 'View JSON Code'}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={saving}
+                  onClick={handleResetLayout}
+                  className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs font-medium text-red-600 hover:bg-red-50"
+                >
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  <span>Reset to Default</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          <button
+            type="button"
             disabled={saving}
             onClick={handlePublishLayout}
             className="inline-flex items-center gap-1.5 bg-sky-jersey-gradient px-4 py-1.5 text-xs font-semibold text-white shadow-sm hover:opacity-95 disabled:opacity-60"
           >
             <Save className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{saving ? 'Publishing...' : 'Publish Changes'}</span>
+            <span>{saving ? 'Publishing...' : 'Publish'}</span>
           </button>
         </div>
       </div>
@@ -1130,7 +1164,7 @@ export default function AdminPageBuilder({
         <div className="border border-stone-rule bg-[#0F172A] p-4 text-xs text-slate-200">
           <div className="mb-2 flex items-center justify-between">
             <span className="font-mono font-semibold text-sky-light">
-              IQTools Full Visual Schema (Navbar + Blocks + Page Overrides)
+              IQTools Layout JSON
             </span>
             <button
               type="button"
@@ -1142,15 +1176,15 @@ export default function AdminPageBuilder({
                     2
                   )
                 );
-                setStatusMessage('Copied full schema JSON to clipboard.');
+                setStatusMessage('Copied JSON to clipboard.');
               }}
               className="inline-flex items-center gap-1 rounded border border-slate-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-slate-800"
             >
-              <Copy className="h-3 w-3" aria-hidden="true" />
-              <span>Copy JSON</span>
+              <Copy className="h-3 w-3" />
+              <span>Copy</span>
             </button>
           </div>
-          <pre className="max-h-56 overflow-auto font-mono text-[11px] leading-relaxed text-slate-300">
+          <pre className="max-h-52 overflow-auto font-mono text-[11px] leading-relaxed text-slate-300">
             {JSON.stringify(
               { navbar: activeNavbar, blocks, pageOverrides },
               null,
@@ -1160,73 +1194,100 @@ export default function AdminPageBuilder({
         </div>
       )}
 
-      {/* Workspace Split: Left Inspector + Live Multi-Page Device Preview */}
+      {/* Calm Progressive Left Panel + Clean Live Preview */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
-        {inspectorOpen && (
-          <aside className="w-full shrink-0 border border-stone-rule bg-white lg:w-[360px]">
-            {/* 4 Clean Inspector Tabs: Element | Sections | Block | Navbar */}
-            <div className="grid grid-cols-4 border-b border-stone-rule bg-limestone">
-              <button
-                type="button"
-                onClick={() => setInspectorTab('element')}
-                className={`flex items-center justify-center gap-1 py-2.5 text-[11px] font-bold transition-colors ${
-                  inspectorTab === 'element'
-                    ? 'border-b-2 border-forest bg-white text-forest'
-                    : 'text-ink-muted hover:text-ink'
-                }`}
-              >
-                <FileEdit className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Edit</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setInspectorTab('blocks')}
-                className={`flex items-center justify-center gap-1 py-2.5 text-[11px] font-bold transition-colors ${
-                  inspectorTab === 'blocks'
-                    ? 'border-b-2 border-forest bg-white text-forest'
-                    : 'text-ink-muted hover:text-ink'
-                }`}
-              >
-                <Layers className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Blocks</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setInspectorTab('settings')}
-                className={`flex items-center justify-center gap-1 py-2.5 text-[11px] font-bold transition-colors ${
-                  inspectorTab === 'settings'
-                    ? 'border-b-2 border-forest bg-white text-forest'
-                    : 'text-ink-muted hover:text-ink'
-                }`}
-              >
-                <Palette className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Style</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setInspectorTab('navbar')}
-                className={`flex items-center justify-center gap-1 py-2.5 text-[11px] font-bold transition-colors ${
-                  inspectorTab === 'navbar'
-                    ? 'border-b-2 border-forest bg-white text-forest'
-                    : 'text-ink-muted hover:text-ink'
-                }`}
-              >
-                <Navigation className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Navbar</span>
-              </button>
-            </div>
+        {!fullScreenPreview && (
+          <aside className="w-full shrink-0 border border-stone-rule bg-white lg:w-[320px]">
+            {/* Drill-Down Header when editing a specific Block, Element, or Navbar */}
+            {panelView !== 'overview' ? (
+              <div className="border-b border-stone-rule bg-limestone px-3.5 py-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPanelView('overview');
+                    setSelectedElement(null);
+                  }}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-forest hover:underline"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                  <span>Back to Page Structure</span>
+                </button>
+              </div>
+            ) : (
+              <div className="flex items-center justify-between border-b border-stone-rule bg-limestone px-4 py-3">
+                <span className="text-xs font-bold text-ink">
+                  Page Structure
+                </span>
+                {activePage === 'home' && (
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => setShowAddMenu((prev) => !prev)}
+                      className="inline-flex items-center gap-1 rounded bg-forest px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-forest-hover"
+                    >
+                      <Plus className="h-3 w-3" />
+                      <span>Add Section</span>
+                    </button>
 
-            {inspectorTab === 'element' && (
-              <div className="max-h-[76vh] overflow-y-auto">
-                {renderElementEditor()}
+                    {showAddMenu && (
+                      <div className="absolute right-0 top-full z-40 mt-2 max-h-[65vh] w-72 overflow-y-auto border border-stone-rule bg-white p-2 shadow-xl">
+                        <div className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-ink-muted">
+                          Choose Section Layout
+                        </div>
+                        <div className="mt-1 space-y-1">
+                          {LAYOUT_PRESETS.map((preset) => (
+                            <button
+                              key={preset.id}
+                              type="button"
+                              onClick={() => handleAddBlock(preset.id)}
+                              className="flex w-full flex-col items-start gap-0.5 px-2.5 py-2 text-left hover:bg-sky-soft"
+                            >
+                              <div className="flex w-full items-center justify-between text-xs font-semibold text-ink">
+                                <span>{preset.name}</span>
+                                <span className="rounded bg-sky-soft px-1.5 py-0.5 font-mono text-[10px] text-forest">
+                                  {preset.badge}
+                                </span>
+                              </div>
+                              <span className="text-[11px] leading-snug text-ink-muted">
+                                {preset.description}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             )}
 
-            {inspectorTab === 'blocks' && (
-              <div className="max-h-[76vh] divide-y divide-stone-rule overflow-y-auto">
-                {blocks.map((block, index) => {
-                  const isSelected = selectedBlock?.id === block.id;
-                  return (
+            {/* VIEW 1: Clean Plain-English Page Structure List */}
+            {panelView === 'overview' && (
+              <div className="divide-y divide-stone-rule">
+                {/* Top Navbar Card */}
+                <button
+                  type="button"
+                  onClick={() => setPanelView('navbar')}
+                  className="flex w-full items-center justify-between gap-2 px-4 py-3 text-left transition-colors hover:bg-sky-soft/50"
+                >
+                  <div className="flex items-center gap-2.5">
+                    <div className="flex h-7 w-7 items-center justify-center rounded bg-sky-soft text-forest">
+                      <Navigation className="h-3.5 w-3.5" />
+                    </div>
+                    <div>
+                      <div className="text-xs font-bold text-ink">
+                        Top Navbar
+                      </div>
+                      <div className="text-[11px] text-ink-muted">
+                        Logo, links &amp; sky-blue colors
+                      </div>
+                    </div>
+                  </div>
+                  <ChevronRight className="h-4 w-4 text-ink-muted" />
+                </button>
+
+                {activePage === 'home' ? (
+                  blocks.map((block, index) => (
                     <div
                       key={block.id}
                       draggable
@@ -1234,53 +1295,36 @@ export default function AdminPageBuilder({
                       onDragOver={(e) => e.preventDefault()}
                       onDrop={() => handleDropOnBlock(block.id)}
                       onDragEnd={() => setDraggedId(null)}
-                      onClick={() => {
-                        setActivePage('home');
-                        selectBlock(block.id, false);
-                      }}
-                      className={`flex cursor-pointer items-center justify-between gap-2 px-3 py-2.5 transition-colors ${
-                        isSelected
-                          ? 'bg-sky-soft/90'
-                          : 'bg-white hover:bg-limestone/60'
-                      } ${!block.visible ? 'opacity-50' : ''}`}
+                      onClick={() => openBlockEditor(block.id)}
+                      className={`flex cursor-pointer items-center justify-between gap-2 px-3 py-2.5 transition-colors hover:bg-sky-soft/50 ${
+                        !block.visible ? 'opacity-50' : ''
+                      }`}
                     >
                       <div className="flex min-w-0 items-center gap-2">
-                        <GripVertical className="h-4 w-4 shrink-0 cursor-grab text-ink-muted" />
+                        <GripVertical className="h-3.5 w-3.5 shrink-0 cursor-grab text-ink-muted" />
+                        <span className="w-4 shrink-0 font-mono text-[11px] text-ink-muted">
+                          {index + 1}.
+                        </span>
                         <MaterialIcon
                           name={block.icon}
                           size={16}
                           className="shrink-0 text-forest"
                         />
-                        <div className="min-w-0">
-                          <div className="truncate text-xs font-semibold text-ink">
-                            {block.title}
-                          </div>
-                          <div className="truncate font-mono text-[10px] text-ink-muted">
-                            {block.layout}
-                          </div>
-                        </div>
+                        <span className="truncate text-xs font-semibold text-ink">
+                          {block.title}
+                        </span>
                       </div>
 
                       <div
-                        className="flex shrink-0 items-center gap-0.5"
+                        className="flex shrink-0 items-center gap-1"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setActivePage('home');
-                            selectBlock(block.id, true);
-                          }}
-                          className="border border-stone-rule bg-white px-1.5 py-0.5 text-[10px] font-semibold text-forest hover:border-forest"
-                        >
-                          Style
-                        </button>
                         <button
                           type="button"
                           aria-label="Move up"
                           disabled={index === 0}
                           onClick={() => handleMoveBlock(index, -1)}
-                          className="flex h-6 w-6 items-center justify-center border border-stone-rule bg-white text-ink-muted hover:text-ink disabled:opacity-30"
+                          className="flex h-6 w-6 items-center justify-center rounded border border-stone-rule bg-white text-ink-muted hover:text-ink disabled:opacity-25"
                         >
                           <ArrowUp className="h-3 w-3" />
                         </button>
@@ -1289,20 +1333,21 @@ export default function AdminPageBuilder({
                           aria-label="Move down"
                           disabled={index === blocks.length - 1}
                           onClick={() => handleMoveBlock(index, 1)}
-                          className="flex h-6 w-6 items-center justify-center border border-stone-rule bg-white text-ink-muted hover:text-ink disabled:opacity-30"
+                          className="flex h-6 w-6 items-center justify-center rounded border border-stone-rule bg-white text-ink-muted hover:text-ink disabled:opacity-25"
                         >
                           <ArrowDown className="h-3 w-3" />
                         </button>
                         <button
                           type="button"
-                          aria-label={block.visible ? 'Hide' : 'Show'}
+                          aria-label={block.visible ? 'Hide section' : 'Show section'}
                           onClick={() =>
-                            updateBlock(block.id, (b) => ({
-                              ...b,
-                              visible: !b.visible,
-                            }))
+                            updateBlock(
+                              block.id,
+                              (b) => ({ ...b, visible: !b.visible }),
+                              true
+                            )
                           }
-                          className="flex h-6 w-6 items-center justify-center border border-stone-rule bg-white text-ink-muted hover:text-ink"
+                          className="flex h-6 w-6 items-center justify-center rounded border border-stone-rule bg-white text-ink-muted hover:text-ink"
                         >
                           {block.visible ? (
                             <Eye className="h-3 w-3" />
@@ -1310,49 +1355,53 @@ export default function AdminPageBuilder({
                             <EyeOff className="h-3 w-3" />
                           )}
                         </button>
-                        <button
-                          type="button"
-                          aria-label="Duplicate"
-                          onClick={() => handleDuplicateBlock(block)}
-                          className="flex h-6 w-6 items-center justify-center border border-stone-rule bg-white text-ink-muted hover:text-ink"
-                        >
-                          <Copy className="h-3 w-3" />
-                        </button>
-                        <button
-                          type="button"
-                          aria-label="Delete"
-                          onClick={() => handleDeleteBlock(block.id)}
-                          className="flex h-6 w-6 items-center justify-center border border-stone-rule bg-white text-ink-muted hover:text-ink"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </button>
                       </div>
                     </div>
-                  );
-                })}
+                  ))
+                ) : (
+                  <div className="p-4 text-xs leading-relaxed text-ink-muted">
+                    Click any heading or paragraph on the{' '}
+                    <strong className="text-ink">/{activePage}</strong> preview
+                    to replace its text or change its color.
+                  </div>
+                )}
+
+                <div className="bg-sky-soft/40 p-3.5 text-[11px] leading-relaxed text-ink-muted">
+                  <strong className="text-ink">Quick Tip:</strong> Click any{' '}
+                  <strong>text</strong>, <strong>photo</strong>, or{' '}
+                  <strong>icon</strong> right on the preview to edit it directly.
+                </div>
               </div>
             )}
 
-            {inspectorTab === 'settings' && selectedBlock && (
-              <div className="max-h-[76vh] space-y-4 overflow-y-auto p-4">
+            {/* VIEW 2: Clicked Element Editor (Text + Color / Photo Upload / Icon) */}
+            {panelView === 'element' && renderElementEditor()}
+
+            {/* VIEW 3: Single Section Settings */}
+            {panelView === 'block' && selectedBlock && (
+              <div className="space-y-4 p-4">
                 <div className="space-y-1.5">
                   <label htmlFor="pb-layout" className="block text-xs font-bold text-ink">
-                    Layout Template
+                    Section Layout
                   </label>
                   <select
                     id="pb-layout"
                     value={selectedBlock.layout}
                     onChange={(e) =>
-                      updateBlock(selectedBlock.id, (b) => ({
-                        ...b,
-                        layout: e.target.value as BlockLayoutTemplate,
-                      }))
+                      updateBlock(
+                        selectedBlock.id,
+                        (b) => ({
+                          ...b,
+                          layout: e.target.value as BlockLayoutTemplate,
+                        }),
+                        true
+                      )
                     }
                     className="w-full border border-stone-rule bg-white px-2.5 py-2 text-xs font-medium text-ink"
                   >
                     {LAYOUT_PRESETS.map((preset) => (
                       <option key={preset.id} value={preset.id}>
-                        {preset.name} ({preset.badge})
+                        {preset.name}
                       </option>
                     ))}
                   </select>
@@ -1360,11 +1409,10 @@ export default function AdminPageBuilder({
 
                 <div className="space-y-2.5 border-t border-stone-rule pt-3">
                   <div className="space-y-1">
-                    <label htmlFor="pb-title" className="block text-xs font-bold text-ink">
+                    <label className="block text-xs font-bold text-ink">
                       Section Title
                     </label>
                     <input
-                      id="pb-title"
                       type="text"
                       value={selectedBlock.title}
                       onChange={(e) =>
@@ -1373,34 +1421,15 @@ export default function AdminPageBuilder({
                           title: e.target.value,
                         }))
                       }
-                      className="w-full border border-stone-rule bg-white px-2.5 py-1.5 text-xs text-ink"
+                      className="w-full border border-stone-rule px-2.5 py-1.5 text-xs text-ink"
                     />
                   </div>
 
                   <div className="space-y-1">
-                    <label htmlFor="pb-subtitle" className="block text-xs font-bold text-ink">
-                      Subtitle / Secondary Heading
-                    </label>
-                    <input
-                      id="pb-subtitle"
-                      type="text"
-                      value={selectedBlock.subtitle}
-                      onChange={(e) =>
-                        updateBlock(selectedBlock.id, (b) => ({
-                          ...b,
-                          subtitle: e.target.value,
-                        }))
-                      }
-                      className="w-full border border-stone-rule bg-white px-2.5 py-1.5 text-xs text-ink"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <label htmlFor="pb-category" className="block text-xs font-bold text-ink">
+                    <label className="block text-xs font-bold text-ink">
                       Category Feed
                     </label>
                     <select
-                      id="pb-category"
                       value={selectedBlock.category}
                       onChange={(e) =>
                         updateBlock(selectedBlock.id, (b) => ({
@@ -1481,7 +1510,7 @@ export default function AdminPageBuilder({
 
                 <div className="space-y-2.5 border-t border-stone-rule pt-3">
                   <span className="block text-xs font-bold text-ink">
-                    Color Presets
+                    Section Style &amp; Colors
                   </span>
                   <div className="flex flex-wrap gap-1.5">
                     {STYLE_THEME_PRESETS.map((preset) => (
@@ -1497,7 +1526,6 @@ export default function AdminPageBuilder({
                       </button>
                     ))}
                   </div>
-
                   <div className="flex flex-wrap gap-1">
                     {HEADER_BG_PRESETS.map((bg) => (
                       <button
@@ -1519,12 +1547,11 @@ export default function AdminPageBuilder({
                       </button>
                     ))}
                   </div>
-
                   <div className="grid grid-cols-2 gap-2">
                     {(
                       [
-                        { key: 'accentColor', label: 'Line & Accent', fallback: '#3898EC' },
-                        { key: 'containerBg', label: 'Section BG', fallback: '#FFFFFF' },
+                        { key: 'accentColor', label: 'Accent Line', fallback: '#3898EC' },
+                        { key: 'containerBg', label: 'Background', fallback: '#FFFFFF' },
                         { key: 'titleColor', label: 'Title Color', fallback: '#0F172A' },
                         { key: 'bodyColor', label: 'Body Text', fallback: '#475569' },
                       ] as const
@@ -1536,7 +1563,6 @@ export default function AdminPageBuilder({
                         <div className="flex items-center gap-1">
                           <input
                             type="color"
-                            aria-label={field.label}
                             value={toColorPickerHex(
                               selectedBlock.styles[field.key],
                               field.fallback
@@ -1556,19 +1582,39 @@ export default function AdminPageBuilder({
                                 [field.key]: e.target.value,
                               })
                             }
-                            className="w-full border border-stone-rule bg-white px-1.5 py-1 font-mono text-[10px] text-ink"
+                            className="w-full border border-stone-rule px-1.5 py-1 font-mono text-[10px] text-ink"
                           />
                         </div>
                       </div>
                     ))}
                   </div>
                 </div>
+
+                {/* Duplicate & Delete Actions */}
+                <div className="flex items-center justify-between gap-2 border-t border-stone-rule pt-3">
+                  <button
+                    type="button"
+                    onClick={() => handleDuplicateBlock(selectedBlock)}
+                    className="inline-flex items-center gap-1 border border-stone-rule bg-white px-3 py-1.5 text-xs font-semibold text-ink hover:border-forest"
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                    <span>Duplicate</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteBlock(selectedBlock.id)}
+                    className="inline-flex items-center gap-1 border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-100"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    <span>Delete Section</span>
+                  </button>
+                </div>
               </div>
             )}
 
-            {/* Navbar Tab (Topic Sub-Bar cleanly removed) */}
-            {inspectorTab === 'navbar' && (
-              <div className="max-h-[76vh] space-y-4 overflow-y-auto p-4">
+            {/* VIEW 4: Top Navbar Settings */}
+            {panelView === 'navbar' && (
+              <div className="space-y-4 p-4">
                 <div className="grid grid-cols-3 gap-2">
                   <div className="space-y-1">
                     <label className="block text-[11px] font-bold text-ink">
@@ -1589,7 +1635,7 @@ export default function AdminPageBuilder({
                   </div>
                   <div className="col-span-2 space-y-1">
                     <label className="block text-[11px] font-bold text-ink">
-                      Brand Title
+                      Brand Name
                     </label>
                     <input
                       type="text"
@@ -1607,7 +1653,7 @@ export default function AdminPageBuilder({
 
                 <div className="space-y-1.5 border-t border-stone-rule pt-3">
                   <label className="block text-[11px] font-bold text-ink">
-                    Glass CTA Button Label
+                    Right CTA Button Text
                   </label>
                   <input
                     type="text"
@@ -1621,7 +1667,7 @@ export default function AdminPageBuilder({
 
                 <div className="space-y-2 border-t border-stone-rule pt-3">
                   <span className="block text-[11px] font-bold text-ink">
-                    Animated Fluid Mesh Colors
+                    Navbar Sky-Blue Gradient Colors
                   </span>
                   <div className="flex flex-wrap gap-1.5">
                     {NAVBAR_MESH_PRESETS.map((preset) => (
@@ -1673,7 +1719,7 @@ export default function AdminPageBuilder({
                 <div className="space-y-2 border-t border-stone-rule pt-3">
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-bold text-ink">
-                      Primary Menu Links
+                      Menu Links
                     </span>
                     <button
                       type="button"
@@ -1731,7 +1777,7 @@ export default function AdminPageBuilder({
                         />
                         <button
                           type="button"
-                          aria-label="Remove nav link"
+                          aria-label="Remove link"
                           onClick={() =>
                             updateNavbar((n) => ({
                               ...n,
@@ -1753,109 +1799,96 @@ export default function AdminPageBuilder({
           </aside>
         )}
 
-        {/* Right Canvas: Device-Accurate Navbar + Active Page Preview */}
+        {/* Right Canvas: Clean Single-Scroll Live Device Preview */}
         <div className="min-w-0 flex-1 border border-stone-rule bg-white">
-          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-rule bg-white px-4 py-2">
-            <span className="text-[11px] text-ink-muted">
-              <strong className="text-ink">Click to Edit:</strong> Click any{' '}
-              <strong>text</strong>, <strong>photo</strong>, or{' '}
-              <strong>icon</strong> on the page to replace it &amp; change colors
-              in the left <strong>Edit</strong> panel.
-            </span>
-          </div>
+          <ViewportPreviewFrame device={device}>
+            <SiteHeader
+              configOverride={activeNavbar}
+              isPreview
+              isNavbarSelected={panelView === 'navbar'}
+              onEditNavbar={() => {
+                setFullScreenPreview(false);
+                setPanelView('navbar');
+              }}
+            />
 
-          <div className="max-h-[82vh] overflow-y-auto">
-            <ViewportPreviewFrame device={device}>
-              <SiteHeader
-                configOverride={activeNavbar}
+            {activePage === 'home' ? (
+              <DynamicHomepageRenderer
+                blocks={blocks}
+                lead={lead}
+                benchmarks={benchmarks}
+                siteConfig={siteConfig}
+                posts={posts}
                 isPreview
-                isNavbarSelected={inspectorTab === 'navbar'}
-                onEditNavbar={() => {
-                  setInspectorOpen(true);
-                  setInspectorTab('navbar');
-                }}
+                selectedBlockId={
+                  panelView === 'block' ? (selectedBlock?.id ?? null) : null
+                }
+                selectedElementKey={selectedElement?.key ?? null}
+                onSelectBlock={(id) => openBlockEditor(id)}
+                onSelectPostPhoto={(post) =>
+                  openElementInspector({
+                    type: 'post-photo',
+                    key: `post-photo:${post.id}`,
+                    postId: post.id,
+                    label: post.title.slice(0, 32),
+                  })
+                }
+                onSelectPostText={(payload) =>
+                  openElementInspector({
+                    type: 'post-text',
+                    key: `post-text:${payload.postId}:${payload.field}`,
+                    postId: payload.postId,
+                    field: payload.field,
+                    label: payload.label,
+                  })
+                }
+                onSelectPostIcon={(post) =>
+                  openElementInspector({
+                    type: 'post-icon',
+                    key: `post-icon:${post.id}`,
+                    postId: post.id,
+                    label: post.tag,
+                  })
+                }
+                onSelectBlockText={(payload) =>
+                  openElementInspector({
+                    type: 'block-text',
+                    key: `block-text:${payload.blockId}:${payload.field}`,
+                    blockId: payload.blockId,
+                    field: payload.field,
+                    label: payload.label,
+                  })
+                }
+                onSelectBlockIcon={(block) =>
+                  openElementInspector({
+                    type: 'block-icon',
+                    key: `block-icon:${block.id}`,
+                    blockId: block.id,
+                    label: block.title,
+                  })
+                }
               />
-
-              {activePage === 'home' ? (
-                <DynamicHomepageRenderer
-                  blocks={blocks}
-                  lead={lead}
-                  benchmarks={benchmarks}
-                  siteConfig={siteConfig}
-                  posts={posts}
-                  isPreview
-                  selectedBlockId={
-                    inspectorTab === 'navbar'
-                      ? null
-                      : (selectedBlock?.id ?? null)
-                  }
-                  selectedElementKey={selectedElement?.key ?? null}
-                  onSelectBlock={(id) => selectBlock(id, false)}
-                  onSelectPostPhoto={(post) =>
-                    openElementInspector({
-                      type: 'post-photo',
-                      key: `post-photo:${post.id}`,
-                      postId: post.id,
-                      label: post.title.slice(0, 32),
-                    })
-                  }
-                  onSelectPostText={(payload) =>
-                    openElementInspector({
-                      type: 'post-text',
-                      key: `post-text:${payload.postId}:${payload.field}`,
-                      postId: payload.postId,
-                      field: payload.field,
-                      label: payload.label,
-                    })
-                  }
-                  onSelectPostIcon={(post) =>
-                    openElementInspector({
-                      type: 'post-icon',
-                      key: `post-icon:${post.id}`,
-                      postId: post.id,
-                      label: post.tag,
-                    })
-                  }
-                  onSelectBlockText={(payload) =>
-                    openElementInspector({
-                      type: 'block-text',
-                      key: `block-text:${payload.blockId}:${payload.field}`,
-                      blockId: payload.blockId,
-                      field: payload.field,
-                      label: payload.label,
-                    })
-                  }
-                  onSelectBlockIcon={(block) =>
-                    openElementInspector({
-                      type: 'block-icon',
-                      key: `block-icon:${block.id}`,
-                      blockId: block.id,
-                      label: block.title,
-                    })
-                  }
-                />
-              ) : (
-                <SecondaryPagePreview
-                  pageKey={activePage}
-                  overridesMap={pageOverrides}
-                  selectedSlotKey={selectedElement?.key ?? null}
-                  lead={lead}
-                  benchmarks={benchmarks}
-                  onSelectSlot={(info) =>
-                    openElementInspector({
-                      type: 'page-slot',
-                      key: `page-slot:${info.pageKey}:${info.slotKey}`,
-                      pageKey: info.pageKey,
-                      slotKey: info.slotKey,
-                      label: info.label,
-                      defaultText: info.text,
-                      defaultColor: info.color,
-                    })
-                  }
-                />
-              )}
-            </ViewportPreviewFrame>
-          </div>
+            ) : (
+              <SecondaryPagePreview
+                pageKey={activePage}
+                overridesMap={pageOverrides}
+                selectedSlotKey={selectedElement?.key ?? null}
+                lead={lead}
+                benchmarks={benchmarks}
+                onSelectSlot={(info) =>
+                  openElementInspector({
+                    type: 'page-slot',
+                    key: `page-slot:${info.pageKey}:${info.slotKey}`,
+                    pageKey: info.pageKey,
+                    slotKey: info.slotKey,
+                    label: info.label,
+                    defaultText: info.text,
+                    defaultColor: info.color,
+                  })
+                }
+              />
+            )}
+          </ViewportPreviewFrame>
         </div>
       </div>
     </div>

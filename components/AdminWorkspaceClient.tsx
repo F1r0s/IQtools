@@ -103,7 +103,7 @@ export default function AdminWorkspaceClient() {
   const [storageMode, setStorageMode] = useState<'server' | 'static'>('static');
   const [token, setToken] = useState<string | null>(null);
   const [activeUser, setActiveUser] = useState<string | null>(null);
-  const [section, setSection] = useState<WpSection>('builder');
+  const [section, setSection] = useState<WpSection>('dashboard');
 
   // Auth form fields
   const [usernameInput, setUsernameInput] = useState('');
@@ -444,7 +444,7 @@ export default function AdminWorkspaceClient() {
   if (!token) {
     const isSetup = authMode === 'setup' || authMode === 'static-setup';
     return (
-      <div className="flex min-h-[75vh] items-center justify-center px-4 py-12">
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 px-4 py-12">
         <div className="w-full max-w-md border border-stone-rule bg-white shadow-sm">
           <div className="bg-sky-jersey-gradient px-6 py-6 text-center text-white">
             <div className="mx-auto mb-2.5 flex h-11 w-11 items-center justify-center rounded-full border border-white/60 bg-white/20 text-sm font-bold">
@@ -549,12 +549,12 @@ export default function AdminWorkspaceClient() {
             </button>
 
             <div className="border-t border-stone-rule pt-3 text-center text-[11px] text-ink-muted">
-              Storage:{' '}
-              <span className="font-mono font-semibold text-forest">
-                {storageMode === 'server'
-                  ? 'Live Server API'
-                  : 'Static Browser Mode'}
-              </span>
+              <Link
+                href="/"
+                className="font-semibold text-forest hover:underline hover:underline-offset-4"
+              >
+                ← Back to IQTools Website
+              </Link>
             </div>
           </form>
         </div>
@@ -567,9 +567,9 @@ export default function AdminWorkspaceClient() {
 
   // Authenticated Full-Width WordPress WP-Admin Shell
   return (
-    <div className="flex min-h-[calc(100vh-120px)] flex-col bg-[#F0F2F5]">
+    <div className="flex min-h-screen flex-col bg-[#F0F2F5]">
       {/* Classic WordPress Slim Dark Admin Top Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-[#1D2327] px-4 py-2 text-xs text-slate-200">
+      <div className="sticky top-0 z-30 flex h-11 items-center justify-between gap-3 bg-[#1D2327] px-4 text-xs text-slate-200 shadow-xs">
         <div className="flex flex-wrap items-center gap-4">
           <span className="inline-flex items-center gap-2 font-bold text-white">
             <span className="flex h-5 w-5 items-center justify-center rounded-full bg-sky-jersey text-[10px] font-bold text-white">
@@ -598,9 +598,6 @@ export default function AdminWorkspaceClient() {
         </div>
 
         <div className="flex items-center gap-4">
-          <span className="hidden rounded bg-slate-800 px-2 py-0.5 font-mono text-[10px] text-sky-light sm:inline">
-            {storageMode === 'server' ? 'Server Sync' : 'Static GitHub Mode'}
-          </span>
           <span className="text-slate-300">
             Howdy, <strong className="text-white">{activeUser}</strong>
           </span>
@@ -621,7 +618,7 @@ export default function AdminWorkspaceClient() {
       {/* Main WP-Admin Body: Left Vertical Dark Sidebar + Fluid Content Area */}
       <div className="flex flex-1 flex-col md:flex-row">
         {/* WordPress Left Sidebar */}
-        <aside className="w-full shrink-0 bg-[#1D2327] text-slate-300 md:w-52">
+        <aside className="w-full shrink-0 bg-[#1D2327] text-slate-300 md:sticky md:top-11 md:h-[calc(100vh-44px)] md:w-52">
           <nav
             aria-label="WordPress Admin Menu"
             className="flex flex-row overflow-x-auto md:flex-col md:py-3"

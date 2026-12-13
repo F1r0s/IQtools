@@ -1,23 +1,33 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
+  ArrowLeft,
   ArrowUpRight,
   Check,
+  ChevronDown,
+  Columns2,
+  Eye,
   Flame,
   Heading2,
   List,
+  Monitor,
   Pencil,
   Plus,
   RotateCcw,
   Search,
+  Smartphone,
   Star,
   Trash2,
   Upload,
   X,
 } from 'lucide-react';
+import BlogArticleClient from '@/components/BlogArticleClient';
 import MaterialIcon from '@/components/MaterialIcon';
+import ViewportPreviewFrame, {
+  type PreviewDevice,
+} from '@/components/ViewportPreviewFrame';
 import { readAndCompressImageFile } from '@/lib/image-upload';
 import {
   LOCAL_POSTS_STORAGE_KEY,
@@ -35,6 +45,8 @@ interface WpAdminPostsManagerProps {
   posts: EditorialPost[];
   onPostsChange: (next: EditorialPost[]) => void;
 }
+
+type StudioViewMode = 'write' | 'split' | 'preview';
 
 function estimateReadTime(content: string): string {
   const words = content.trim().split(/\s+/).filter(Boolean).length;
@@ -54,6 +66,10 @@ export default function WpAdminPostsManager({
     'all' | 'published' | 'draft'
   >('all');
   const [editingPost, setEditingPost] = useState<EditorialPost | null>(null);
+  const [viewMode, setViewMode] = useState<StudioViewMode>('split');
+  const [previewDevice, setPreviewDevice] = useState<PreviewDevice>('desktop');
+  const [showAdvanced, setShowAdvanced] = useState(false);
+
   const [prosDraft, setProsDraft] = useState('');
   const [consDraft, setConsDraft] = useState('');
   const [faqsDraft, setFaqsDraft] = useState<ArticleFaqItem[]>([]);
@@ -62,12 +78,18 @@ export default function WpAdminPostsManager({
   const [uploadError, setUploadError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  function openEditor(post: EditorialPost, isNew: boolean) {
+  function openEditor(
+    post: EditorialPost,
+    isNew: boolean,
+    initialMode: StudioViewMode = 'split'
+  ) {
     setEditingPost({ ...post });
     setProsDraft((post.pros ?? []).join('\n'));
     setConsDraft((post.cons ?? []).join('\n'));
     setFaqsDraft((post.faqs ?? []).map((f) => ({ ...f })));
     setIsCreatingNew(isNew);
+    setViewMode(initialMode);
+    setShowAdvanced(false);
     setUploadError(null);
     setNotice(null);
   }
@@ -90,7 +112,7 @@ export default function WpAdminPostsManager({
 
   function handleStartNew() {
     const fresh = createEmptyPost('AI & Automation');
-    openEditor(fresh, true);
+    openEditor(fresh, true, 'split');
   }
 
   async function handlePhotoUpload(event: React.ChangeEvent<HTMLInputElement>) {
@@ -123,53 +145,59 @@ export default function WpAdminPostsManager({
     });
   }
 
-  function handleSavePost(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!editingPost) return;
-
-    const cleanTitle = editingPost.title.trim() || 'Untitled 2027 Guide';
-    const cleanSlug = slugifyTitle(editingPost.slug || cleanTitle);
-    const cleanContent =
-      editingPost.content.trim() ||
-      `## Overview\n\n${editingPost.excerpt.trim() || cleanTitle}`;
-
+  // Live merged draft object so Live Preview reflects pros, cons, FAQs & text on every keystroke
+  const livePreviewPost = useMemo<EditorialPost | null>(() => {
+    if (!editingPost) return null;
     const pros = prosDraft
       .split(/\r?\n/)
-      .map((line) => line.trim())
+      .map((l) => l.trim())
       .filter(Boolean);
     const cons = consDraft
       .split(/\r?\n/)
-      .map((line) => line.trim())
+      .map((l) => l.trim())
       .filter(Boolean);
     const faqs = faqsDraft
-      .map((item) => ({
-        question: item.question.trim(),
-        answer: item.answer.trim(),
-      }))
-      .filter((item) => item.question.length > 0 && item.answer.length > 0);
+      .map((f) => ({ question: f.question.trim(), answer: f.answer.trim() }))
+      .filter((f) => f.question && f.answer);
 
-    const cleaned: EditorialPost = {
+    return {
       ...editingPost,
-      title: cleanTitle,
-      slug: cleanSlug,
-      excerpt: editingPost.excerpt.trim(),
-      content: cleanContent,
-      verdict: editingPost.verdict?.trim() || undefined,
       pros: pros.length > 0 ? pros : undefined,
       cons: cons.length > 0 ? cons : undefined,
-      ctaLabel: editingPost.ctaLabel?.trim() || undefined,
-      ctaUrl: editingPost.ctaUrl?.trim() || undefined,
       faqs: faqs.length > 0 ? faqs : undefined,
+    };
+  }, [editingPost, prosDraft, consDraft, faqsDraft]);
+
+  function handleSavePost(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!livePreviewPost) return;
+
+    const cleanTitle = livePreviewPost.title.trim() || 'Untitled 2027 Guide';
+    const cleanSlug = slugifyTitle(livePreviewPost.slug || cleanTitle);
+    const cleanContent =
+      livePreviewPost.content.trim() ||
+      `## Overview\n\n${livePreviewPost.excerpt.trim() || cleanTitle}`;
+
+    const cleaned: EditorialPost = {
+      ...livePreviewPost,
+      title: cleanTitle,
+      slug: cleanSlug,
+      excerpt: livePreviewPost.excerpt.trim(),
+      content: cleanContent,
+      verdict: livePreviewPost.verdict?.trim() || undefined,
+      ctaLabel: livePreviewPost.ctaLabel?.trim() || undefined,
+      ctaUrl: livePreviewPost.ctaUrl?.trim() || undefined,
       tag:
-        editingPost.tag.trim().toUpperCase() ||
-        editingPost.category.toUpperCase(),
-      author: editingPost.author.trim() || 'Salim Conte',
-      readTime: editingPost.readTime.trim() || estimateReadTime(cleanContent),
+        livePreviewPost.tag.trim().toUpperCase() ||
+        livePreviewPost.category.toUpperCase(),
+      author: livePreviewPost.author.trim() || 'Salim Conte',
+      readTime:
+        livePreviewPost.readTime.trim() || estimateReadTime(cleanContent),
       href: `/article?slug=${encodeURIComponent(cleanSlug)}`,
       imageUrl:
-        editingPost.imageUrl.trim() ||
-        `https://picsum.photos/seed/${editingPost.id}/800/500`,
-      badge: editingPost.badge?.trim() || undefined,
+        livePreviewPost.imageUrl.trim() ||
+        `https://picsum.photos/seed/${livePreviewPost.id}/800/500`,
+      badge: livePreviewPost.badge?.trim() || undefined,
     };
 
     const next = isCreatingNew
@@ -179,8 +207,8 @@ export default function WpAdminPostsManager({
     persistPosts(
       next,
       isCreatingNew
-        ? `Published "${cleaned.title}" — live at /article?slug=${cleaned.slug}`
-        : `Updated "${cleaned.title}" — live at /article?slug=${cleaned.slug}`
+        ? `Published "${cleaned.title}"!`
+        : `Saved changes to "${cleaned.title}".`
     );
     closeEditor();
   }
@@ -194,7 +222,7 @@ export default function WpAdminPostsManager({
     if (editingPost?.id === id) {
       closeEditor();
     }
-    persistPosts(next, `Moved "${title}" to trash.`);
+    persistPosts(next, `Deleted "${title}".`);
   }
 
   function handleToggleFlag(id: string, field: 'featured' | 'trending') {
@@ -213,9 +241,580 @@ export default function WpAdminPostsManager({
     }
     onPostsChange(defaults);
     closeEditor();
-    setNotice('Restored default 2027 IQTools sample articles.');
+    setNotice('Restored default 2027 IQTools articles.');
   }
 
+  // Focused WordPress Gutenberg-Style Article Studio (Write | Split | Live Preview)
+  if (editingPost && livePreviewPost) {
+    return (
+      <form onSubmit={handleSavePost} className="space-y-4">
+        {/* Clean Top Studio Bar */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border border-stone-rule bg-white px-4 py-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={closeEditor}
+              className="inline-flex items-center gap-1.5 border border-stone-rule bg-limestone px-3 py-1.5 text-xs font-semibold text-ink hover:border-forest hover:text-forest"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>All Posts</span>
+            </button>
+            <div>
+              <div className="text-sm font-bold text-ink">
+                {isCreatingNew ? 'New Blog Article' : 'Edit Blog Article'}
+              </div>
+              <div className="font-mono text-[10px] text-ink-muted">
+                /article?slug={editingPost.slug}
+              </div>
+            </div>
+          </div>
+
+          {/* Write / Split / Live Preview Switcher */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div
+              role="group"
+              aria-label="Editor view mode"
+              className="inline-flex border border-stone-rule bg-white"
+            >
+              {(
+                [
+                  { id: 'write', label: 'Write', icon: Pencil },
+                  { id: 'split', label: 'Split', icon: Columns2 },
+                  { id: 'preview', label: 'Live Preview', icon: Eye },
+                ] as const
+              ).map((m) => {
+                const Icon = m.icon;
+                const active = viewMode === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    type="button"
+                    onClick={() => setViewMode(m.id)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold transition-colors ${
+                      active
+                        ? 'bg-sky-jersey text-white'
+                        : 'text-ink-muted hover:text-ink'
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>{m.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {viewMode !== 'write' && (
+              <div className="inline-flex border border-stone-rule bg-white">
+                <button
+                  type="button"
+                  onClick={() => setPreviewDevice('desktop')}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold ${
+                    previewDevice === 'desktop'
+                      ? 'bg-forest text-white'
+                      : 'text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  <Monitor className="h-3.5 w-3.5" />
+                  <span>PC</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewDevice('mobile')}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold ${
+                    previewDevice === 'mobile'
+                      ? 'bg-forest text-white'
+                      : 'text-ink-muted hover:text-ink'
+                  }`}
+                >
+                  <Smartphone className="h-3.5 w-3.5" />
+                  <span>Mobile</span>
+                </button>
+              </div>
+            )}
+
+            {!isCreatingNew && (
+              <Link
+                href={getArticleHref(editingPost)}
+                target="_blank"
+                className="inline-flex items-center gap-1 border border-stone-rule bg-white px-3 py-1.5 text-xs font-semibold text-forest hover:border-forest"
+              >
+                <span>Open Live</span>
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </Link>
+            )}
+
+            <button
+              type="submit"
+              className="inline-flex items-center gap-1.5 bg-sky-jersey-gradient px-4 py-1.5 text-xs font-semibold text-white shadow-sm hover:opacity-95"
+            >
+              <Check className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>{isCreatingNew ? 'Publish Article' : 'Save Changes'}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Studio Workspace */}
+        <div
+          className={`grid grid-cols-1 gap-5 ${
+            viewMode === 'split' ? 'xl:grid-cols-12' : ''
+          }`}
+        >
+          {/* Left: Clean WordPress Writer */}
+          {viewMode !== 'preview' && (
+            <div
+              className={`space-y-5 border border-stone-rule bg-white p-5 ${
+                viewMode === 'split' ? 'xl:col-span-5' : 'mx-auto w-full max-w-4xl'
+              }`}
+            >
+              {/* Title & Slug */}
+              <div className="space-y-3">
+                <div className="space-y-1">
+                  <label className="block text-xs font-bold text-ink">
+                    Article Title
+                  </label>
+                  <input
+                    type="text"
+                    value={editingPost.title}
+                    onChange={(e) => {
+                      const nextTitle = e.target.value;
+                      setEditingPost({
+                        ...editingPost,
+                        title: nextTitle,
+                        slug: isCreatingNew
+                          ? slugifyTitle(nextTitle)
+                          : editingPost.slug,
+                      });
+                    }}
+                    className="w-full border border-stone-rule px-3 py-2 text-base font-bold text-ink"
+                    required
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <label className="block text-[11px] font-bold text-ink">
+                      Category
+                    </label>
+                    <select
+                      value={editingPost.category}
+                      onChange={(e) =>
+                        setEditingPost({
+                          ...editingPost,
+                          category: e.target.value as PostCategory,
+                        })
+                      }
+                      className="w-full border border-stone-rule bg-white px-2.5 py-1.5 text-xs text-ink"
+                    >
+                      {POST_CATEGORIES.map((cat) => (
+                        <option key={cat} value={cat}>
+                          {cat}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-[11px] font-bold text-ink">
+                      Status
+                    </label>
+                    <select
+                      value={editingPost.status}
+                      onChange={(e) =>
+                        setEditingPost({
+                          ...editingPost,
+                          status:
+                            e.target.value === 'draft' ? 'draft' : 'published',
+                        })
+                      }
+                      className="w-full border border-stone-rule bg-white px-2.5 py-1.5 text-xs text-ink"
+                    >
+                      <option value="published">Published (Live)</option>
+                      <option value="draft">Draft (Hidden)</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-bold text-ink">
+                    Short Intro Summary
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={editingPost.excerpt}
+                    onChange={(e) =>
+                      setEditingPost({ ...editingPost, excerpt: e.target.value })
+                    }
+                    className="w-full resize-none border border-stone-rule px-3 py-2 text-xs text-ink"
+                  />
+                </div>
+              </div>
+
+              {/* Featured Photo Upload */}
+              <div className="space-y-2 border-t border-stone-rule pt-4">
+                <label className="block text-xs font-bold text-ink">
+                  Article Cover Photo
+                </label>
+                <div className="flex items-center gap-3">
+                  <img
+                    src={editingPost.imageUrl}
+                    alt="Cover preview"
+                    className="h-20 w-32 shrink-0 border border-stone-rule object-cover"
+                  />
+                  <div className="flex-1 space-y-2">
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handlePhotoUpload}
+                      className="hidden"
+                    />
+                    <button
+                      type="button"
+                      disabled={uploadBusy}
+                      onClick={() => fileInputRef.current?.click()}
+                      className="inline-flex w-full items-center justify-center gap-1.5 border border-dashed border-sky-border bg-sky-soft/60 px-3 py-2 text-xs font-bold text-forest hover:bg-sky-soft"
+                    >
+                      <Upload className="h-3.5 w-3.5" />
+                      <span>
+                        {uploadBusy ? 'Uploading...' : 'Upload Photo from PC'}
+                      </span>
+                    </button>
+                    <input
+                      type="url"
+                      value={
+                        editingPost.imageUrl.startsWith('data:image/')
+                          ? ''
+                          : editingPost.imageUrl
+                      }
+                      onChange={(e) =>
+                        setEditingPost({
+                          ...editingPost,
+                          imageUrl: e.target.value,
+                        })
+                      }
+                      placeholder="Or paste photo URL..."
+                      className="w-full border border-stone-rule px-2.5 py-1 font-mono text-[11px] text-ink"
+                    />
+                    {uploadError && (
+                      <p className="text-[11px] text-red-600">{uploadError}</p>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Main Article Body */}
+              <div className="space-y-2 border-t border-stone-rule pt-4">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs font-bold text-ink">
+                    Article Content
+                  </label>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        appendContentSnippet(
+                          '## New Section Heading\n\nWrite your paragraph here.'
+                        )
+                      }
+                      className="inline-flex items-center gap-1 border border-stone-rule bg-limestone px-2 py-1 text-[10px] font-semibold text-ink hover:border-forest"
+                    >
+                      <Heading2 className="h-3 w-3" />
+                      <span>+ Heading</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        appendContentSnippet('- Point one\n- Point two')
+                      }
+                      className="inline-flex items-center gap-1 border border-stone-rule bg-limestone px-2 py-1 text-[10px] font-semibold text-ink hover:border-forest"
+                    >
+                      <List className="h-3 w-3" />
+                      <span>+ Bullets</span>
+                    </button>
+                  </div>
+                </div>
+                <textarea
+                  rows={10}
+                  value={editingPost.content}
+                  onChange={(e) =>
+                    setEditingPost({
+                      ...editingPost,
+                      content: e.target.value,
+                      readTime: estimateReadTime(e.target.value),
+                    })
+                  }
+                  className="w-full resize-y border border-stone-rule px-3 py-2 text-xs leading-relaxed text-ink"
+                  required
+                />
+                <div className="flex justify-between text-[10px] text-ink-muted">
+                  <span>Use ## for headings (auto-builds Table of Contents)</span>
+                  <span className="font-mono font-semibold text-forest">
+                    {editingPost.readTime}
+                  </span>
+                </div>
+              </div>
+
+              {/* Quick Verdict & Affiliate CTA */}
+              <div className="space-y-3 border-t border-stone-rule pt-4">
+                <div className="space-y-1">
+                  <label className="block text-xs font-bold text-ink">
+                    Quick Verdict Box
+                  </label>
+                  <textarea
+                    rows={2}
+                    value={editingPost.verdict ?? ''}
+                    onChange={(e) =>
+                      setEditingPost({ ...editingPost, verdict: e.target.value })
+                    }
+                    placeholder="2-sentence recommendation shown at the top of the article."
+                    className="w-full resize-none border border-stone-rule px-3 py-2 text-xs text-ink"
+                  />
+                </div>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="space-y-1">
+                    <label className="block text-[11px] font-bold text-ink">
+                      CTA Button Label
+                    </label>
+                    <input
+                      type="text"
+                      value={editingPost.ctaLabel ?? ''}
+                      onChange={(e) =>
+                        setEditingPost({
+                          ...editingPost,
+                          ctaLabel: e.target.value,
+                        })
+                      }
+                      placeholder="e.g., Join OGAds Free"
+                      className="w-full border border-stone-rule px-2.5 py-1.5 text-xs text-ink"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-[11px] font-bold text-ink">
+                      Affiliate / Partner Link
+                    </label>
+                    <input
+                      type="text"
+                      value={editingPost.ctaUrl ?? ''}
+                      onChange={(e) =>
+                        setEditingPost({ ...editingPost, ctaUrl: e.target.value })
+                      }
+                      placeholder="https://partner.com/?ref=iqtools"
+                      className="w-full border border-stone-rule px-2.5 py-1.5 font-mono text-xs text-ink"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              {/* Collapsible Optional Section: Pros, Cons, FAQs, Slug & Flags */}
+              <div className="border-t border-stone-rule pt-3">
+                <button
+                  type="button"
+                  onClick={() => setShowAdvanced((prev) => !prev)}
+                  className="flex w-full items-center justify-between py-1 text-xs font-bold text-forest hover:underline"
+                >
+                  <span>
+                    Optional: Pros &amp; Cons, FAQs, URL Slug &amp; Homepage Flags
+                  </span>
+                  <ChevronDown
+                    className={`h-4 w-4 transition-transform ${
+                      showAdvanced ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+
+                {showAdvanced && (
+                  <div className="mt-3 space-y-4">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div className="space-y-1">
+                        <label className="block text-[11px] font-bold text-forest">
+                          Pros (One per line)
+                        </label>
+                        <textarea
+                          rows={3}
+                          value={prosDraft}
+                          onChange={(e) => setProsDraft(e.target.value)}
+                          className="w-full resize-none border border-stone-rule px-2.5 py-1.5 text-xs text-ink"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="block text-[11px] font-bold text-ink-muted">
+                          Cons (One per line)
+                        </label>
+                        <textarea
+                          rows={3}
+                          value={consDraft}
+                          onChange={(e) => setConsDraft(e.target.value)}
+                          className="w-full resize-none border border-stone-rule px-2.5 py-1.5 text-xs text-ink"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-bold text-ink">
+                          FAQs ({faqsDraft.length})
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setFaqsDraft([
+                              ...faqsDraft,
+                              { question: '', answer: '' },
+                            ])
+                          }
+                          className="inline-flex items-center gap-1 text-[11px] font-bold text-forest hover:underline"
+                        >
+                          <Plus className="h-3 w-3" />
+                          <span>Add FAQ</span>
+                        </button>
+                      </div>
+                      {faqsDraft.map((faq, idx) => (
+                        <div
+                          key={idx}
+                          className="space-y-1.5 border border-stone-rule bg-limestone/40 p-2.5"
+                        >
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="text"
+                              value={faq.question}
+                              onChange={(e) =>
+                                setFaqsDraft((prev) =>
+                                  prev.map((item, i) =>
+                                    i === idx
+                                      ? { ...item, question: e.target.value }
+                                      : item
+                                  )
+                                )
+                              }
+                              placeholder="Question..."
+                              className="w-full border border-stone-rule bg-white px-2 py-1 text-xs font-semibold text-ink"
+                            />
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setFaqsDraft((prev) =>
+                                  prev.filter((_, i) => i !== idx)
+                                )
+                              }
+                              className="flex h-6 w-6 shrink-0 items-center justify-center border border-stone-rule bg-white text-ink-muted"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </div>
+                          <textarea
+                            rows={2}
+                            value={faq.answer}
+                            onChange={(e) =>
+                              setFaqsDraft((prev) =>
+                                prev.map((item, i) =>
+                                  i === idx
+                                    ? { ...item, answer: e.target.value }
+                                    : item
+                                )
+                              )
+                            }
+                            placeholder="Answer..."
+                            className="w-full resize-none border border-stone-rule bg-white px-2 py-1 text-xs text-ink"
+                          />
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                      <div className="space-y-1">
+                        <label className="block text-[11px] font-bold text-ink">
+                          URL Slug
+                        </label>
+                        <input
+                          type="text"
+                          value={editingPost.slug}
+                          onChange={(e) =>
+                            setEditingPost({
+                              ...editingPost,
+                              slug: slugifyTitle(e.target.value),
+                            })
+                          }
+                          className="w-full border border-stone-rule px-2.5 py-1.5 font-mono text-xs text-ink"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="block text-[11px] font-bold text-ink">
+                          Micro-Tag Label
+                        </label>
+                        <input
+                          type="text"
+                          value={editingPost.tag}
+                          onChange={(e) =>
+                            setEditingPost({
+                              ...editingPost,
+                              tag: e.target.value,
+                            })
+                          }
+                          className="w-full border border-stone-rule px-2.5 py-1.5 text-xs text-ink"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-4 text-xs text-ink">
+                      <label className="inline-flex items-center gap-1.5">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(editingPost.featured)}
+                          onChange={(e) =>
+                            setEditingPost({
+                              ...editingPost,
+                              featured: e.target.checked,
+                            })
+                          }
+                          className="h-4 w-4 accent-forest"
+                        />
+                        <span>Show in Featured Series</span>
+                      </label>
+                      <label className="inline-flex items-center gap-1.5">
+                        <input
+                          type="checkbox"
+                          checked={Boolean(editingPost.trending)}
+                          onChange={(e) =>
+                            setEditingPost({
+                              ...editingPost,
+                              trending: e.target.checked,
+                            })
+                          }
+                          className="h-4 w-4 accent-forest"
+                        />
+                        <span>Show in Trending Now</span>
+                      </label>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {/* Right: Live Visual Blog Article Preview */}
+          {viewMode !== 'write' && (
+            <div
+              className={`border border-stone-rule bg-white ${
+                viewMode === 'split' ? 'xl:col-span-7' : 'w-full'
+              }`}
+            >
+              <div className="border-b border-stone-rule bg-limestone px-4 py-2 text-xs font-bold text-ink">
+                Live Blog Article Preview (Updates as you type)
+              </div>
+              <ViewportPreviewFrame device={previewDevice}>
+                <BlogArticleClient
+                  previewPost={livePreviewPost}
+                  allPostsOverride={posts}
+                  isPreview
+                />
+              </ViewportPreviewFrame>
+            </div>
+          )}
+        </div>
+      </form>
+    );
+  }
+
+  // Clean WordPress All Posts List View
   const publishedCount = posts.filter((p) => p.status === 'published').length;
   const draftCount = posts.filter((p) => p.status === 'draft').length;
 
@@ -229,36 +828,26 @@ export default function WpAdminPostsManager({
       q.length === 0 ||
       post.title.toLowerCase().includes(q) ||
       post.slug.toLowerCase().includes(q) ||
-      post.tag.toLowerCase().includes(q) ||
-      post.author.toLowerCase().includes(q);
+      post.tag.toLowerCase().includes(q);
     return matchesStatus && matchesCategory && matchesQuery;
   });
 
   return (
     <div className="space-y-4">
-      {/* WordPress Posts Header Row */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border border-stone-rule bg-white px-5 py-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-3 border border-stone-rule bg-white px-5 py-4">
         <div className="flex flex-wrap items-center gap-3">
-          <h2 className="text-lg font-bold text-ink">Blog Posts &amp; Articles</h2>
+          <h1 className="text-xl font-bold text-ink">Posts</h1>
           <button
             type="button"
             onClick={handleStartNew}
-            className="inline-flex items-center gap-1.5 border border-forest bg-forest px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-forest-hover"
+            className="inline-flex items-center gap-1.5 bg-sky-jersey-gradient px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:opacity-95"
           >
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Write New Article</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleResetSamplePosts}
-            className="inline-flex items-center gap-1.5 border border-stone-rule bg-white px-3 py-1.5 text-xs font-semibold text-ink-muted hover:border-ink hover:text-ink"
-          >
-            <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Reset Defaults</span>
+            <span>Write New Post</span>
           </button>
         </div>
 
-        <div className="flex items-center gap-3 text-xs">
+        <div className="flex flex-wrap items-center gap-4 text-xs">
           {(
             [
               { id: 'all', label: `All (${posts.length})` },
@@ -292,27 +881,20 @@ export default function WpAdminPostsManager({
             type="button"
             onClick={() => setNotice(null)}
             aria-label="Dismiss notice"
-            className="text-forest hover:opacity-75"
           >
-            <X className="h-3.5 w-3.5" aria-hidden="true" />
+            <X className="h-3.5 w-3.5" />
           </button>
         </div>
       )}
 
-      {/* Filter & Search Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border border-stone-rule bg-limestone px-4 py-2.5">
+      {/* Search & Category Filter */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border border-stone-rule bg-white px-4 py-3">
         <div className="flex flex-wrap items-center gap-2">
-          <label
-            htmlFor="wp-cat-filter"
-            className="text-xs font-semibold text-ink"
-          >
-            Category:
-          </label>
           <select
-            id="wp-cat-filter"
+            aria-label="Filter posts by category"
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
-            className="border border-stone-rule bg-white px-2.5 py-1.5 text-xs text-ink"
+            className="border border-stone-rule bg-white px-3 py-1.5 text-xs font-medium text-ink"
           >
             <option value="All">All Categories</option>
             {POST_CATEGORIES.map((cat) => (
@@ -321,6 +903,15 @@ export default function WpAdminPostsManager({
               </option>
             ))}
           </select>
+
+          <button
+            type="button"
+            onClick={handleResetSamplePosts}
+            className="inline-flex items-center gap-1 border border-stone-rule bg-white px-2.5 py-1.5 text-xs font-medium text-ink-muted hover:text-ink"
+          >
+            <RotateCcw className="h-3 w-3" />
+            <span>Reset Sample Posts</span>
+          </button>
         </div>
 
         <div className="relative w-full sm:w-64">
@@ -332,660 +923,152 @@ export default function WpAdminPostsManager({
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search articles or slugs..."
+            placeholder="Search posts..."
             className="w-full border border-stone-rule bg-white py-1.5 pl-8 pr-3 text-xs text-ink"
           />
         </div>
       </div>
 
-      {/* Main Split: Posts Table + Full WordPress Article Editor */}
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-12">
-        <div className={editingPost ? 'xl:col-span-6' : 'xl:col-span-12'}>
-          <div className="overflow-x-auto border border-stone-rule bg-white">
-            <table className="w-full border-collapse text-left text-xs">
-              <thead>
-                <tr className="border-b border-stone-rule bg-limestone text-[11px] font-bold uppercase tracking-wider text-ink-muted">
-                  <th className="px-4 py-3">Article</th>
-                  <th className="px-3 py-3">Category</th>
-                  <th className="px-3 py-3">Flags</th>
-                  <th className="px-3 py-3 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-stone-rule">
-                {filteredPosts.length === 0 ? (
-                  <tr>
-                    <td
-                      colSpan={4}
-                      className="px-4 py-8 text-center text-ink-muted"
-                    >
-                      No posts match your filter.
-                    </td>
-                  </tr>
-                ) : (
-                  filteredPosts.map((post) => {
-                    const isSelected = editingPost?.id === post.id;
-                    return (
-                      <tr
-                        key={post.id}
-                        className={`align-middle transition-colors ${
-                          isSelected ? 'bg-sky-soft/60' : 'hover:bg-limestone/40'
+      {/* Clean Visual Posts Table with Direct Preview + Edit */}
+      <div className="overflow-x-auto border border-stone-rule bg-white">
+        <table className="w-full border-collapse text-left text-xs">
+          <thead>
+            <tr className="border-b border-stone-rule bg-limestone text-[11px] font-bold uppercase tracking-wider text-ink-muted">
+              <th className="px-4 py-3">Article</th>
+              <th className="px-3 py-3">Category</th>
+              <th className="px-3 py-3">Highlights</th>
+              <th className="px-3 py-3">Status</th>
+              <th className="px-4 py-3 text-right">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-stone-rule">
+            {filteredPosts.length === 0 ? (
+              <tr>
+                <td
+                  colSpan={5}
+                  className="px-4 py-10 text-center text-ink-muted"
+                >
+                  No posts found. Click &ldquo;Write New Post&rdquo; to create one.
+                </td>
+              </tr>
+            ) : (
+              filteredPosts.map((post) => (
+                <tr
+                  key={post.id}
+                  className="align-middle transition-colors hover:bg-sky-soft/35"
+                >
+                  <td className="px-4 py-3.5">
+                    <div className="flex items-center gap-3.5">
+                      <img
+                        src={post.imageUrl}
+                        alt={post.title}
+                        className="h-12 w-20 shrink-0 border border-stone-rule object-cover"
+                      />
+                      <div className="min-w-0">
+                        <button
+                          type="button"
+                          onClick={() => openEditor(post, false, 'split')}
+                          className="line-clamp-1 text-left text-sm font-bold text-ink hover:text-forest hover:underline"
+                        >
+                          {post.title}
+                        </button>
+                        <div className="mt-0.5 text-[11px] text-ink-muted">
+                          {post.author} · {post.date} · {post.readTime}
+                        </div>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-3.5">
+                    <span className="inline-flex items-center gap-1 rounded bg-sky-soft px-2.5 py-1 text-[11px] font-semibold text-forest">
+                      <MaterialIcon
+                        name={
+                          post.category.includes('AI')
+                            ? 'smart_toy'
+                            : post.category.includes('Hosting')
+                              ? 'dns'
+                              : post.category.includes('Money')
+                                ? 'payments'
+                                : 'article'
+                        }
+                        size={13}
+                      />
+                      <span>{post.category}</span>
+                    </span>
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-3.5">
+                    <div className="flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        title="Toggle Featured Series"
+                        onClick={() => handleToggleFlag(post.id, 'featured')}
+                        className={`inline-flex items-center gap-1 border px-2 py-1 text-[10px] font-semibold ${
+                          post.featured
+                            ? 'border-sky-border bg-sky-soft text-forest'
+                            : 'border-stone-rule bg-white text-ink-muted hover:text-ink'
                         }`}
                       >
-                        <td className="px-4 py-3">
-                          <div className="flex items-center gap-3">
-                            <img
-                              src={post.imageUrl}
-                              alt={post.title}
-                              className="h-11 w-16 shrink-0 border border-stone-rule object-cover"
-                            />
-                            <div className="min-w-0">
-                              <button
-                                type="button"
-                                onClick={() => openEditor(post, false)}
-                                className="line-clamp-1 text-left text-xs font-bold text-ink hover:text-forest hover:underline"
-                              >
-                                {post.title}
-                              </button>
-                              <div className="mt-0.5 truncate font-mono text-[10px] text-ink-muted">
-                                /article?slug={post.slug}
-                              </div>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-3">
-                          <span className="inline-flex items-center gap-1 rounded bg-sky-soft px-2 py-0.5 text-[10px] font-bold text-forest">
-                            <MaterialIcon
-                              name={
-                                post.category.includes('AI')
-                                  ? 'smart_toy'
-                                  : post.category.includes('Hosting')
-                                    ? 'dns'
-                                    : post.category.includes('Money')
-                                      ? 'payments'
-                                      : 'article'
-                              }
-                              size={12}
-                            />
-                            <span>{post.category}</span>
-                          </span>
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-3">
-                          <div className="flex items-center gap-1">
-                            <button
-                              type="button"
-                              title="Toggle Featured"
-                              onClick={() => handleToggleFlag(post.id, 'featured')}
-                              className={`flex h-6 w-6 items-center justify-center border ${
-                                post.featured
-                                  ? 'border-sky-border bg-sky-soft text-forest'
-                                  : 'border-stone-rule bg-white text-ink-muted/40 hover:text-ink'
-                              }`}
-                            >
-                              <Star className="h-3 w-3" aria-hidden="true" />
-                            </button>
-                            <button
-                              type="button"
-                              title="Toggle Trending"
-                              onClick={() => handleToggleFlag(post.id, 'trending')}
-                              className={`flex h-6 w-6 items-center justify-center border ${
-                                post.trending
-                                  ? 'border-sky-border bg-sky-soft text-forest'
-                                  : 'border-stone-rule bg-white text-ink-muted/40 hover:text-ink'
-                              }`}
-                            >
-                              <Flame className="h-3 w-3" aria-hidden="true" />
-                            </button>
-                          </div>
-                        </td>
-                        <td className="whitespace-nowrap px-3 py-3 text-right">
-                          <div className="inline-flex items-center gap-1">
-                            <Link
-                              href={getArticleHref(post)}
-                              target="_blank"
-                              title="Open live article"
-                              className="flex h-7 w-7 items-center justify-center border border-stone-rule bg-white text-forest hover:border-forest hover:bg-sky-soft"
-                            >
-                              <ArrowUpRight className="h-3.5 w-3.5" />
-                            </Link>
-                            <button
-                              type="button"
-                              aria-label={`Edit ${post.title}`}
-                              onClick={() => openEditor(post, false)}
-                              className="flex h-7 w-7 items-center justify-center border border-stone-rule bg-white text-ink-muted hover:border-forest hover:text-forest"
-                            >
-                              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-                            </button>
-                            <button
-                              type="button"
-                              aria-label={`Delete ${post.title}`}
-                              onClick={() => handleDeletePost(post.id, post.title)}
-                              className="flex h-7 w-7 items-center justify-center border border-stone-rule bg-white text-ink-muted hover:border-ink hover:text-ink"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        {/* Full WordPress Blog Article Editor Drawer */}
-        {editingPost && (
-          <form
-            onSubmit={handleSavePost}
-            className="max-h-[82vh] space-y-4 overflow-y-auto border border-stone-rule bg-white p-5 xl:col-span-6"
-          >
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-stone-rule pb-3">
-              <div className="flex items-center gap-2">
-                <h3 className="text-sm font-bold text-ink">
-                  {isCreatingNew ? 'Write New Blog Article' : 'Edit Blog Article'}
-                </h3>
-                {!isCreatingNew && (
-                  <Link
-                    href={getArticleHref(editingPost)}
-                    target="_blank"
-                    className="inline-flex items-center gap-1 rounded bg-sky-soft px-2 py-0.5 text-[10px] font-bold text-forest hover:underline"
-                  >
-                    <span>Open Live Page</span>
-                    <ArrowUpRight className="h-3 w-3" />
-                  </Link>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={closeEditor}
-                aria-label="Close editor"
-                className="flex h-7 w-7 items-center justify-center border border-stone-rule text-ink-muted hover:text-ink"
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-              </button>
-            </div>
-
-            {/* Title & Slug */}
-            <div className="space-y-3">
-              <div className="space-y-1">
-                <label
-                  htmlFor="wp-post-title"
-                  className="block text-xs font-bold text-ink"
-                >
-                  Article Headline
-                </label>
-                <input
-                  id="wp-post-title"
-                  type="text"
-                  value={editingPost.title}
-                  onChange={(e) => {
-                    const nextTitle = e.target.value;
-                    setEditingPost({
-                      ...editingPost,
-                      title: nextTitle,
-                      slug: isCreatingNew
-                        ? slugifyTitle(nextTitle)
-                        : editingPost.slug,
-                    });
-                  }}
-                  className="w-full border border-stone-rule bg-white px-3 py-2 text-sm font-semibold text-ink"
-                  required
-                />
-              </div>
-
-              <div className="space-y-1">
-                <div className="flex items-center justify-between">
-                  <label
-                    htmlFor="wp-post-slug"
-                    className="text-xs font-bold text-ink"
-                  >
-                    Article URL Slug
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setEditingPost({
-                        ...editingPost,
-                        slug: slugifyTitle(editingPost.title),
-                      })
-                    }
-                    className="text-[10px] font-bold text-forest hover:underline"
-                  >
-                    Generate from title
-                  </button>
-                </div>
-                <div className="flex items-center border border-stone-rule bg-limestone/60">
-                  <span className="px-2.5 font-mono text-[11px] text-ink-muted">
-                    /article?slug=
-                  </span>
-                  <input
-                    id="wp-post-slug"
-                    type="text"
-                    value={editingPost.slug}
-                    onChange={(e) =>
-                      setEditingPost({
-                        ...editingPost,
-                        slug: slugifyTitle(e.target.value),
-                      })
-                    }
-                    className="w-full bg-white px-2.5 py-1.5 font-mono text-xs text-ink"
-                    required
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Featured Photo Upload + URL */}
-            <div className="space-y-2 border-t border-stone-rule pt-3">
-              <label className="block text-xs font-bold text-ink">
-                Featured Blog Image (Stable Hero Photo)
-              </label>
-              <div className="flex flex-col gap-3 sm:flex-row">
-                <img
-                  src={editingPost.imageUrl}
-                  alt="Hero preview"
-                  className="h-24 w-36 shrink-0 border border-stone-rule object-cover"
-                />
-                <div className="flex-1 space-y-2">
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/*"
-                    onChange={handlePhotoUpload}
-                    className="hidden"
-                  />
-                  <button
-                    type="button"
-                    disabled={uploadBusy}
-                    onClick={() => fileInputRef.current?.click()}
-                    className="inline-flex w-full items-center justify-center gap-1.5 border border-dashed border-sky-border bg-sky-soft/60 px-3 py-2 text-xs font-bold text-forest hover:bg-sky-soft"
-                  >
-                    <Upload className="h-3.5 w-3.5" />
-                    <span>
-                      {uploadBusy ? 'Optimizing...' : 'Upload Photo from Device'}
-                    </span>
-                  </button>
-                  <input
-                    type="url"
-                    value={
-                      editingPost.imageUrl.startsWith('data:image/')
-                        ? ''
-                        : editingPost.imageUrl
-                    }
-                    onChange={(e) =>
-                      setEditingPost({ ...editingPost, imageUrl: e.target.value })
-                    }
-                    placeholder="Or paste image URL (https://...)"
-                    className="w-full border border-stone-rule px-2.5 py-1.5 font-mono text-[11px] text-ink"
-                  />
-                  {uploadError && (
-                    <p className="text-[11px] text-red-600">{uploadError}</p>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* Excerpt & Category Metadata */}
-            <div className="space-y-3 border-t border-stone-rule pt-3">
-              <div className="space-y-1">
-                <label
-                  htmlFor="wp-post-excerpt"
-                  className="block text-xs font-bold text-ink"
-                >
-                  Short Intro / Excerpt (Shown on Homepage &amp; Article Top)
-                </label>
-                <textarea
-                  id="wp-post-excerpt"
-                  rows={2}
-                  value={editingPost.excerpt}
-                  onChange={(e) =>
-                    setEditingPost({ ...editingPost, excerpt: e.target.value })
-                  }
-                  className="w-full resize-none border border-stone-rule bg-white px-3 py-2 text-xs text-ink"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <div className="space-y-1">
-                  <label className="block text-[11px] font-bold text-ink">
-                    Category
-                  </label>
-                  <select
-                    value={editingPost.category}
-                    onChange={(e) =>
-                      setEditingPost({
-                        ...editingPost,
-                        category: e.target.value as PostCategory,
-                      })
-                    }
-                    className="w-full border border-stone-rule bg-white px-2 py-1.5 text-xs text-ink"
-                  >
-                    {POST_CATEGORIES.map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="space-y-1">
-                  <label className="block text-[11px] font-bold text-ink">
-                    Tag Label
-                  </label>
-                  <input
-                    type="text"
-                    value={editingPost.tag}
-                    onChange={(e) =>
-                      setEditingPost({ ...editingPost, tag: e.target.value })
-                    }
-                    className="w-full border border-stone-rule px-2 py-1.5 text-xs text-ink"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="block text-[11px] font-bold text-ink">
-                    Status
-                  </label>
-                  <select
-                    value={editingPost.status}
-                    onChange={(e) =>
-                      setEditingPost({
-                        ...editingPost,
-                        status: e.target.value === 'draft' ? 'draft' : 'published',
-                      })
-                    }
-                    className="w-full border border-stone-rule bg-white px-2 py-1.5 text-xs text-ink"
-                  >
-                    <option value="published">Published</option>
-                    <option value="draft">Draft</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-
-            {/* Full Blog Content Writer */}
-            <div className="space-y-2 border-t border-stone-rule pt-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <label
-                  htmlFor="wp-post-content"
-                  className="text-xs font-bold text-ink"
-                >
-                  Full Blog Article Body
-                </label>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      appendContentSnippet('## New Section Heading\n\nWrite your paragraph here.')
-                    }
-                    className="inline-flex items-center gap-1 border border-stone-rule bg-limestone px-2 py-1 text-[10px] font-semibold text-ink hover:border-forest"
-                  >
-                    <Heading2 className="h-3 w-3" />
-                    <span>+ Heading</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      appendContentSnippet('- Key takeaway point 1\n- Key takeaway point 2')
-                    }
-                    className="inline-flex items-center gap-1 border border-stone-rule bg-limestone px-2 py-1 text-[10px] font-semibold text-ink hover:border-forest"
-                  >
-                    <List className="h-3 w-3" />
-                    <span>+ Bullets</span>
-                  </button>
-                </div>
-              </div>
-              <textarea
-                id="wp-post-content"
-                rows={9}
-                value={editingPost.content}
-                onChange={(e) =>
-                  setEditingPost({
-                    ...editingPost,
-                    content: e.target.value,
-                    readTime: estimateReadTime(e.target.value),
-                  })
-                }
-                placeholder="Use ## Heading for Table of Contents sections, and - for bullet lists."
-                className="w-full resize-y border border-stone-rule bg-white px-3 py-2 font-mono text-xs leading-relaxed text-ink"
-                required
-              />
-              <div className="flex items-center justify-between text-[10px] text-ink-muted">
-                <span>
-                  Tip: Lines starting with <code>## </code> automatically build
-                  the article Table of Contents.
-                </span>
-                <span className="font-mono font-semibold text-forest">
-                  {editingPost.readTime}
-                </span>
-              </div>
-            </div>
-
-            {/* 2027 Quick Verdict & Affiliate CTA Box */}
-            <div className="space-y-3 border-t border-stone-rule pt-3">
-              <div className="space-y-1">
-                <label className="block text-xs font-bold text-ink">
-                  2027 Quick Verdict Box (Optional — Great for SEO &amp; Conversions)
-                </label>
-                <textarea
-                  rows={2}
-                  value={editingPost.verdict ?? ''}
-                  onChange={(e) =>
-                    setEditingPost({ ...editingPost, verdict: e.target.value })
-                  }
-                  placeholder="2-sentence summary answering the main question right away."
-                  className="w-full resize-none border border-stone-rule px-3 py-2 text-xs text-ink"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                <div className="space-y-1">
-                  <label className="block text-[11px] font-bold text-ink">
-                    Monetization CTA Button Text
-                  </label>
-                  <input
-                    type="text"
-                    value={editingPost.ctaLabel ?? ''}
-                    onChange={(e) =>
-                      setEditingPost({ ...editingPost, ctaLabel: e.target.value })
-                    }
-                    placeholder="e.g., Join OGAds Free"
-                    className="w-full border border-stone-rule px-2.5 py-1.5 text-xs text-ink"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="block text-[11px] font-bold text-ink">
-                    Affiliate / Partner Link URL
-                  </label>
-                  <input
-                    type="text"
-                    value={editingPost.ctaUrl ?? ''}
-                    onChange={(e) =>
-                      setEditingPost({ ...editingPost, ctaUrl: e.target.value })
-                    }
-                    placeholder="https://partner.com/?ref=iqtools"
-                    className="w-full border border-stone-rule px-2.5 py-1.5 font-mono text-xs text-ink"
-                  />
-                </div>
-              </div>
-            </div>
-
-            {/* Pros & Cons */}
-            <div className="grid grid-cols-1 gap-3 border-t border-stone-rule pt-3 sm:grid-cols-2">
-              <div className="space-y-1">
-                <label className="block text-[11px] font-bold text-forest">
-                  Pros (One per line)
-                </label>
-                <textarea
-                  rows={3}
-                  value={prosDraft}
-                  onChange={(e) => setProsDraft(e.target.value)}
-                  placeholder="Fast weekly payouts&#10;Beginner-friendly approval"
-                  className="w-full resize-none border border-stone-rule px-2.5 py-1.5 text-xs text-ink"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="block text-[11px] font-bold text-ink-muted">
-                  Cons (One per line)
-                </label>
-                <textarea
-                  rows={3}
-                  value={consDraft}
-                  onChange={(e) => setConsDraft(e.target.value)}
-                  placeholder="Requires traffic verification"
-                  className="w-full resize-none border border-stone-rule px-2.5 py-1.5 text-xs text-ink"
-                />
-              </div>
-            </div>
-
-            {/* FAQs Builder */}
-            <div className="space-y-2 border-t border-stone-rule pt-3">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-ink">
-                  Article FAQs ({faqsDraft.length})
-                </span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    setFaqsDraft([
-                      ...faqsDraft,
-                      { question: '', answer: '' },
-                    ])
-                  }
-                  className="inline-flex items-center gap-1 text-[11px] font-bold text-forest hover:underline"
-                >
-                  <Plus className="h-3 w-3" />
-                  <span>Add FAQ</span>
-                </button>
-              </div>
-              {faqsDraft.map((faq, idx) => (
-                <div
-                  key={idx}
-                  className="space-y-1.5 border border-stone-rule bg-limestone/40 p-2.5"
-                >
-                  <div className="flex items-center gap-1.5">
-                    <input
-                      type="text"
-                      value={faq.question}
-                      onChange={(e) =>
-                        setFaqsDraft((prev) =>
-                          prev.map((item, i) =>
-                            i === idx
-                              ? { ...item, question: e.target.value }
-                              : item
-                          )
-                        )
-                      }
-                      placeholder="Question..."
-                      className="w-full border border-stone-rule bg-white px-2 py-1 text-xs font-semibold text-ink"
-                    />
-                    <button
-                      type="button"
-                      aria-label="Remove FAQ"
-                      onClick={() =>
-                        setFaqsDraft((prev) => prev.filter((_, i) => i !== idx))
-                      }
-                      className="flex h-6 w-6 shrink-0 items-center justify-center border border-stone-rule bg-white text-ink-muted hover:text-ink"
+                        <Star className="h-3 w-3" />
+                        <span>Featured</span>
+                      </button>
+                      <button
+                        type="button"
+                        title="Toggle Trending Now"
+                        onClick={() => handleToggleFlag(post.id, 'trending')}
+                        className={`inline-flex items-center gap-1 border px-2 py-1 text-[10px] font-semibold ${
+                          post.trending
+                            ? 'border-sky-border bg-sky-soft text-forest'
+                            : 'border-stone-rule bg-white text-ink-muted hover:text-ink'
+                        }`}
+                      >
+                        <Flame className="h-3 w-3" />
+                        <span>Trending</span>
+                      </button>
+                    </div>
+                  </td>
+                  <td className="whitespace-nowrap px-3 py-3.5">
+                    <span
+                      className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                        post.status === 'published'
+                          ? 'bg-sky-soft text-forest'
+                          : 'bg-limestone text-ink-muted'
+                      }`}
                     >
-                      <X className="h-3 w-3" />
-                    </button>
-                  </div>
-                  <textarea
-                    rows={2}
-                    value={faq.answer}
-                    onChange={(e) =>
-                      setFaqsDraft((prev) =>
-                        prev.map((item, i) =>
-                          i === idx ? { ...item, answer: e.target.value } : item
-                        )
-                      )
-                    }
-                    placeholder="Clear answer..."
-                    className="w-full resize-none border border-stone-rule bg-white px-2 py-1 text-xs text-ink"
-                  />
-                </div>
-              ))}
-            </div>
-
-            {/* Flags + Author + Save */}
-            <div className="grid grid-cols-2 gap-3 border-t border-stone-rule pt-3">
-              <div className="space-y-1">
-                <label className="block text-[11px] font-bold text-ink">
-                  Author
-                </label>
-                <input
-                  type="text"
-                  value={editingPost.author}
-                  onChange={(e) =>
-                    setEditingPost({ ...editingPost, author: e.target.value })
-                  }
-                  className="w-full border border-stone-rule px-2.5 py-1.5 text-xs text-ink"
-                />
-              </div>
-              <div className="space-y-1">
-                <label className="block text-[11px] font-bold text-ink">
-                  Publish Date
-                </label>
-                <input
-                  type="text"
-                  value={editingPost.date}
-                  onChange={(e) =>
-                    setEditingPost({ ...editingPost, date: e.target.value })
-                  }
-                  className="w-full border border-stone-rule px-2.5 py-1.5 text-xs text-ink"
-                />
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-stone-rule pt-4">
-              <div className="flex items-center gap-4 text-xs text-ink">
-                <label className="inline-flex items-center gap-1.5">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(editingPost.featured)}
-                    onChange={(e) =>
-                      setEditingPost({
-                        ...editingPost,
-                        featured: e.target.checked,
-                      })
-                    }
-                    className="h-4 w-4 accent-forest"
-                  />
-                  <span>Featured</span>
-                </label>
-                <label className="inline-flex items-center gap-1.5">
-                  <input
-                    type="checkbox"
-                    checked={Boolean(editingPost.trending)}
-                    onChange={(e) =>
-                      setEditingPost({
-                        ...editingPost,
-                        trending: e.target.checked,
-                      })
-                    }
-                    className="h-4 w-4 accent-forest"
-                  />
-                  <span>Trending</span>
-                </label>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={closeEditor}
-                  className="border border-stone-rule bg-white px-4 py-2 text-xs font-semibold text-ink hover:bg-limestone"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="bg-sky-jersey-gradient px-5 py-2 text-xs font-semibold text-white hover:opacity-95"
-                >
-                  {isCreatingNew ? 'Publish Article' : 'Save Article'}
-                </button>
-              </div>
-            </div>
-          </form>
-        )}
+                      {post.status}
+                    </span>
+                  </td>
+                  <td className="whitespace-nowrap px-4 py-3.5 text-right">
+                    <div className="inline-flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => openEditor(post, false, 'preview')}
+                        className="inline-flex items-center gap-1 border border-stone-rule bg-white px-2.5 py-1.5 text-xs font-semibold text-ink hover:border-forest hover:text-forest"
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                        <span>Preview</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openEditor(post, false, 'split')}
+                        className="inline-flex items-center gap-1 border border-forest bg-forest px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-forest-hover"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                        <span>Edit</span>
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Delete ${post.title}`}
+                        onClick={() => handleDeletePost(post.id, post.title)}
+                        className="flex h-7 w-7 items-center justify-center border border-stone-rule bg-white text-ink-muted hover:border-ink hover:text-ink"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))
+            )}
+          </tbody>
+        </table>
       </div>
     </div>
   );

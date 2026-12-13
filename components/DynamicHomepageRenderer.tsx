@@ -105,6 +105,21 @@ function getCategoryIconName(category: string): string {
   return 'auto_awesome';
 }
 
+function pickDistinctPosts(
+  pool: EditorialPost[],
+  count: number,
+  shownIds: Set<string>,
+  markAsUsed = 1
+): EditorialPost[] {
+  const fresh = pool.filter((p) => !shownIds.has(p.id));
+  const recycled = pool.filter((p) => shownIds.has(p.id));
+  const selected = [...fresh, ...recycled].slice(0, count);
+  for (let i = 0; i < Math.min(markAsUsed, selected.length); i++) {
+    shownIds.add(selected[i].id);
+  }
+  return selected;
+}
+
 export default function DynamicHomepageRenderer({
   blocks,
   lead,
@@ -553,10 +568,14 @@ export default function DynamicHomepageRenderer({
   };
 
   // LAYOUT 1: TOP STORIES + LATEST
-  const renderTopStoriesHero = (block: HomepageBlock) => {
+  const renderTopStoriesHero = (
+    block: HomepageBlock,
+    shownIds: Set<string>
+  ) => {
     const feed = filterPostsByCategory(effectivePosts, block.category);
-    const mainStory = feed[0] ?? DEFAULT_EDITORIAL_POSTS[0];
-    const subStories = feed.slice(1, 3);
+    const picked = pickDistinctPosts(feed, 3, shownIds, 3);
+    const mainStory = picked[0] ?? DEFAULT_EDITORIAL_POSTS[0];
+    const subStories = picked.slice(1, 3);
     const latestFeed = effectivePosts
       .filter((p) => p.status === 'published' && p.id !== mainStory.id)
       .slice(0, 6);
@@ -692,10 +711,14 @@ export default function DynamicHomepageRenderer({
   };
 
   // LAYOUT 2: TRENDING NOW 5-Col Strip
-  const renderTrendingStrip = (block: HomepageBlock) => {
+  const renderTrendingStrip = (
+    block: HomepageBlock,
+    shownIds: Set<string>
+  ) => {
     const pool = filterPostsByCategory(effectivePosts, block.category);
     const trending = pool.filter((p) => p.trending);
-    const items = (trending.length >= 5 ? trending : pool).slice(0, 5);
+    const source = trending.length >= 5 ? trending : pool;
+    const items = pickDistinctPosts(source, 5, shownIds, 2);
     const dark = isDarkColor(block.styles.containerBg);
     const primaryText = dark ? '#F8FAFC' : '#0F172A';
 
@@ -738,10 +761,14 @@ export default function DynamicHomepageRenderer({
   };
 
   // LAYOUT 3: FEATURED SERIES
-  const renderFeaturedSeries = (block: HomepageBlock) => {
+  const renderFeaturedSeries = (
+    block: HomepageBlock,
+    shownIds: Set<string>
+  ) => {
     const pool = filterPostsByCategory(effectivePosts, block.category);
     const featuredPool = pool.filter((p) => p.featured);
-    const ordered = featuredPool.length >= 5 ? featuredPool : pool;
+    const source = featuredPool.length >= 5 ? featuredPool : pool;
+    const ordered = pickDistinctPosts(source, 5, shownIds, 2);
     const leadStory = ordered[0] ?? DEFAULT_EDITORIAL_POSTS[0];
     const sideStory = ordered[1] ?? DEFAULT_EDITORIAL_POSTS[1];
     const bottomRow = ordered.slice(2, 5);
@@ -937,10 +964,14 @@ export default function DynamicHomepageRenderer({
   };
 
   // LAYOUT 5: CATEGORY SPOTLIGHT
-  const renderCategorySpotlight = (block: HomepageBlock) => {
+  const renderCategorySpotlight = (
+    block: HomepageBlock,
+    shownIds: Set<string>
+  ) => {
     const feed = filterPostsByCategory(effectivePosts, block.category);
-    const leadStory = feed[0] ?? DEFAULT_EDITORIAL_POSTS[0];
-    const sideStories = feed.slice(1, 5);
+    const picked = pickDistinctPosts(feed, 5, shownIds, 1);
+    const leadStory = picked[0] ?? DEFAULT_EDITORIAL_POSTS[0];
+    const sideStories = picked.slice(1, 5);
     const dark = isDarkColor(block.styles.containerBg);
     const primaryText = dark ? '#F8FAFC' : '#0F172A';
     const dividerClass = dark ? 'divide-slate-700' : 'divide-stone-rule';
@@ -1025,8 +1056,12 @@ export default function DynamicHomepageRenderer({
   };
 
   // LAYOUT 6: 3-Column Equal Card Grid
-  const renderThreeColumnGrid = (block: HomepageBlock) => {
-    const cards = filterPostsByCategory(effectivePosts, block.category).slice(0, 3);
+  const renderThreeColumnGrid = (
+    block: HomepageBlock,
+    shownIds: Set<string>
+  ) => {
+    const pool = filterPostsByCategory(effectivePosts, block.category);
+    const cards = pickDistinctPosts(pool, 3, shownIds, 1);
     const dark = isDarkColor(block.styles.containerBg);
     const primaryText = dark ? '#F8FAFC' : '#0F172A';
     const cardBg = dark ? '#1E293B' : '#FFFFFF';
@@ -1287,8 +1322,9 @@ export default function DynamicHomepageRenderer({
         <div className="mx-auto max-w-[1200px] px-6 py-16 text-center text-sm text-ink-muted">
           No visible blocks enabled. Add or toggle a block in the Page Builder.
         </div>
-      ) : (
-        visibleBlocks.map((block) => {
+      ) : (() => {
+        const shownIds = new Set<string>();
+        return visibleBlocks.map((block) => {
           const isSelected = isPreview && selectedBlockId === block.id;
           return (
             <motion.section
@@ -1315,10 +1351,8 @@ export default function DynamicHomepageRenderer({
               } ${isSelected ? 'ring-2 ring-inset ring-forest' : ''}`}
             >
               {isPreview && (
-                <div className="pointer-events-none absolute right-3 top-2 z-20 inline-flex items-center gap-1.5 rounded bg-ink/85 px-2 py-0.5 font-mono text-[10px] font-semibold text-white">
-                  <span>{block.layout}</span>
-                  <span>·</span>
-                  <span>{block.category}</span>
+                <div className="pointer-events-none absolute right-3 top-2 z-20 inline-flex items-center gap-1.5 rounded-full bg-ink/80 px-2.5 py-0.5 text-[10px] font-semibold text-white">
+                  <span>{block.title}</span>
                 </div>
               )}
 
@@ -1328,15 +1362,16 @@ export default function DynamicHomepageRenderer({
                 )}`}
               >
                 {block.layout === 'top-stories-hero' &&
-                  renderTopStoriesHero(block)}
-                {block.layout === 'trending-strip' && renderTrendingStrip(block)}
+                  renderTopStoriesHero(block, shownIds)}
+                {block.layout === 'trending-strip' &&
+                  renderTrendingStrip(block, shownIds)}
                 {block.layout === 'featured-series' &&
-                  renderFeaturedSeries(block)}
+                  renderFeaturedSeries(block, shownIds)}
                 {block.layout === 'mission-split' && renderMissionSplit(block)}
                 {block.layout === 'category-spotlight' &&
-                  renderCategorySpotlight(block)}
+                  renderCategorySpotlight(block, shownIds)}
                 {block.layout === 'three-column-grid' &&
-                  renderThreeColumnGrid(block)}
+                  renderThreeColumnGrid(block, shownIds)}
                 {block.layout === 'benchmark-matrix' &&
                   renderBenchmarkMatrix(block)}
                 {block.layout === 'newsletter-banner' &&
@@ -1344,8 +1379,8 @@ export default function DynamicHomepageRenderer({
               </div>
             </motion.section>
           );
-        })
-      )}
+        });
+      })()}
     </div>
   );
 }

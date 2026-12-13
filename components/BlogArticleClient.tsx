@@ -23,10 +23,19 @@ import {
   type EditorialPost,
 } from '@/lib/posts-schema';
 
+interface BlogArticleClientProps {
+  previewPost?: EditorialPost;
+  allPostsOverride?: EditorialPost[];
+  isPreview?: boolean;
+}
+
 interface ParsedSection {
   id: string;
   heading: string | null;
-  blocks: ({ type: 'paragraph'; text: string } | { type: 'list'; items: string[] })[];
+  blocks: (
+    | { type: 'paragraph'; text: string }
+    | { type: 'list'; items: string[] }
+  )[];
 }
 
 function getCategoryIconName(category: string): string {
@@ -90,30 +99,21 @@ function parseArticleMarkdown(raw: string): ParsedSection[] {
   return sections;
 }
 
-export default function BlogArticleClient() {
-  const searchParams = useSearchParams();
-  const slugParam = searchParams.get('slug') || '';
-
-  const [posts, setPosts] = useState<EditorialPost[]>(DEFAULT_EDITORIAL_POSTS);
+function ArticleReaderView({
+  post,
+  allPosts,
+  isPreview = false,
+}: {
+  post: EditorialPost | null;
+  allPosts: EditorialPost[];
+  isPreview?: boolean;
+}) {
   const [readProgress, setReadProgress] = useState(0);
   const [copiedLink, setCopiedLink] = useState(false);
   const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(0);
 
   useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(LOCAL_POSTS_STORAGE_KEY);
-      if (raw) {
-        const parsed = sanitizePosts(JSON.parse(raw));
-        if (parsed && parsed.length > 0) {
-          setPosts(parsed);
-        }
-      }
-    } catch {
-      // Fall back cleanly to default posts
-    }
-  }, []);
-
-  useEffect(() => {
+    if (isPreview) return;
     const handleScroll = () => {
       const scrollTop = window.scrollY;
       const docHeight =
@@ -122,23 +122,14 @@ export default function BlogArticleClient() {
         setReadProgress(0);
         return;
       }
-      setReadProgress(Math.min(100, Math.max(0, (scrollTop / docHeight) * 100)));
+      setReadProgress(
+        Math.min(100, Math.max(0, (scrollTop / docHeight) * 100))
+      );
     };
     window.addEventListener('scroll', handleScroll, { passive: true });
     handleScroll();
     return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
-
-  const post = useMemo(() => {
-    if (!slugParam) return posts[0] ?? DEFAULT_EDITORIAL_POSTS[0];
-    return (
-      posts.find((p) => p.slug === slugParam || p.id === slugParam) ??
-      DEFAULT_EDITORIAL_POSTS.find(
-        (p) => p.slug === slugParam || p.id === slugParam
-      ) ??
-      null
-    );
-  }, [posts, slugParam]);
+  }, [isPreview]);
 
   const parsedSections = useMemo(
     () => (post ? parseArticleMarkdown(post.content) : []),
@@ -155,15 +146,16 @@ export default function BlogArticleClient() {
 
   const relatedPosts = useMemo(() => {
     if (!post) return [];
-    const published = posts.filter(
+    const published = allPosts.filter(
       (p) => p.status === 'published' && p.id !== post.id
     );
     const sameCategory = published.filter((p) => p.category === post.category);
     const others = published.filter((p) => p.category !== post.category);
     return [...sameCategory, ...others].slice(0, 3);
-  }, [posts, post]);
+  }, [allPosts, post]);
 
   async function handleCopyShareLink() {
+    if (isPreview) return;
     try {
       await navigator.clipboard.writeText(window.location.href);
       setCopiedLink(true);
@@ -198,30 +190,42 @@ export default function BlogArticleClient() {
       (post.ctaUrl.startsWith('https://') || post.ctaUrl.startsWith('http://'))
   );
 
-  return (
-    <div className="bg-white">
-      {/* Man City Sky-Blue Reading Progress Bar */}
-      <div
-        aria-hidden="true"
-        className="fixed left-0 top-0 z-50 h-[3px] w-full bg-transparent"
-      >
-        <div
-          className="h-full bg-sky-jersey-gradient transition-[width] duration-75"
-          style={{ width: `${readProgress}%` }}
-        />
-      </div>
+  const linkGuard = (href: string) => ({
+    href: isPreview ? '#' : href,
+    onClick: isPreview ? (e: React.MouseEvent) => e.preventDefault() : undefined,
+  });
 
-      <article className="mx-auto max-w-[1160px] px-6 py-8 lg:py-12">
+  return (
+    <div className="@container bg-white">
+      {!isPreview && (
+        <div
+          aria-hidden="true"
+          className="fixed left-0 top-0 z-50 h-[3px] w-full bg-transparent"
+        >
+          <div
+            className="h-full bg-sky-jersey-gradient transition-[width] duration-75"
+            style={{ width: `${readProgress}%` }}
+          />
+        </div>
+      )}
+
+      <article className="mx-auto max-w-[1160px] px-5 py-7 @md:px-6 @lg:py-10">
         {/* Breadcrumbs + Share Bar */}
         <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-stone-rule pb-4 text-xs text-ink-muted">
-          <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-1.5">
-            <Link href="/" className="font-semibold text-ink hover:text-forest">
+          <nav
+            aria-label="Breadcrumb"
+            className="flex flex-wrap items-center gap-1.5"
+          >
+            <Link
+              {...linkGuard('/')}
+              className="font-semibold text-ink hover:text-forest"
+            >
               Home
             </Link>
             <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="font-medium text-forest">{post.category}</span>
             <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-            <span className="max-w-[260px] truncate text-ink-muted">
+            <span className="max-w-[240px] truncate text-ink-muted">
               {post.tag}
             </span>
           </nav>
@@ -265,7 +269,7 @@ export default function BlogArticleClient() {
           </div>
 
           <h1
-            className="text-3xl font-bold leading-tight tracking-tight [text-wrap:balance] sm:text-4xl lg:text-[2.65rem]"
+            className="text-2xl font-bold leading-tight tracking-tight [text-wrap:balance] @sm:text-3xl @lg:text-[2.5rem]"
             style={{ color: post.titleColor || '#0F172A' }}
           >
             {post.title}
@@ -273,7 +277,7 @@ export default function BlogArticleClient() {
 
           {post.excerpt && (
             <p
-              className="text-base leading-relaxed sm:text-lg"
+              className="text-sm leading-relaxed @sm:text-base @md:text-lg"
               style={{ color: post.excerptColor || '#475569' }}
             >
               {post.excerpt}
@@ -297,7 +301,7 @@ export default function BlogArticleClient() {
 
         {/* Stable, Non-Clickable Featured Hero Photo */}
         <figure className="mt-7 overflow-hidden border border-stone-rule bg-sky-soft">
-          <div className="aspect-[16/9] max-h-[520px] w-full overflow-hidden">
+          <div className="aspect-[16/9] max-h-[500px] w-full overflow-hidden">
             <img
               src={post.imageUrl}
               alt={post.title}
@@ -306,24 +310,22 @@ export default function BlogArticleClient() {
           </div>
         </figure>
 
-        {/* 2-Column Editorial Reading Layout */}
-        <div className="mt-10 grid grid-cols-1 gap-10 lg:grid-cols-12">
-          {/* Left 8 Cols: Quick Verdict + Body + Pros/Cons + FAQs */}
-          <div className="space-y-8 lg:col-span-8">
-            {/* Quick Verdict & Primary Affiliate CTA Box */}
+        {/* 2-Column Reading Layout */}
+        <div className="mt-9 grid grid-cols-1 gap-9 @lg:grid-cols-12">
+          <div className="space-y-8 @lg:col-span-8">
             {post.verdict && (
-              <div className="border border-sky-border/40 border-l-4 border-l-[#3898EC] bg-sky-soft/55 p-6">
+              <div className="border border-sky-border/40 border-l-4 border-l-[#3898EC] bg-sky-soft/55 p-5 @sm:p-6">
                 <div className="mb-2 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-forest">
                   <MaterialIcon name="verified" size={16} />
                   <span>IQTools 2027 Quick Verdict</span>
                 </div>
-                <p className="text-sm leading-relaxed text-ink sm:text-base">
+                <p className="text-sm leading-relaxed text-ink @sm:text-base">
                   {post.verdict}
                 </p>
 
                 {post.ctaUrl && (
                   <div className="mt-4 flex flex-wrap items-center gap-3">
-                    {isExternalCta ? (
+                    {isExternalCta && !isPreview ? (
                       <a
                         href={post.ctaUrl}
                         target="_blank"
@@ -335,7 +337,7 @@ export default function BlogArticleClient() {
                       </a>
                     ) : (
                       <Link
-                        href={post.ctaUrl}
+                        {...linkGuard(post.ctaUrl)}
                         className="inline-flex items-center gap-2 bg-sky-jersey-gradient px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition-opacity hover:opacity-95"
                       >
                         <span>{post.ctaLabel || 'Inspect 2027 Benchmarks'}</span>
@@ -350,7 +352,6 @@ export default function BlogArticleClient() {
               </div>
             )}
 
-            {/* Structured Article Body */}
             <div className="space-y-7">
               {parsedSections.map((section) => (
                 <section
@@ -359,7 +360,7 @@ export default function BlogArticleClient() {
                   className="scroll-mt-28 space-y-4"
                 >
                   {section.heading && (
-                    <h2 className="border-b border-stone-rule pb-2 text-xl font-bold tracking-tight text-ink sm:text-2xl">
+                    <h2 className="border-b border-stone-rule pb-2 text-lg font-bold tracking-tight text-ink @sm:text-2xl">
                       {section.heading}
                     </h2>
                   )}
@@ -368,14 +369,14 @@ export default function BlogArticleClient() {
                     blk.type === 'paragraph' ? (
                       <p
                         key={idx}
-                        className="text-base leading-[1.8] text-ink"
+                        className="text-sm leading-[1.8] text-ink @sm:text-base"
                       >
                         {blk.text}
                       </p>
                     ) : (
                       <ul
                         key={idx}
-                        className="space-y-2.5 border-l-2 border-sky-jersey/60 pl-5 text-sm leading-relaxed text-ink sm:text-base"
+                        className="space-y-2 border-l-2 border-sky-jersey/60 pl-5 text-sm leading-relaxed text-ink @sm:text-base"
                       >
                         {blk.items.map((item, li) => (
                           <li key={li} className="list-disc">
@@ -389,10 +390,9 @@ export default function BlogArticleClient() {
               ))}
             </div>
 
-            {/* Pros & Cons Cards */}
             {((post.pros && post.pros.length > 0) ||
               (post.cons && post.cons.length > 0)) && (
-              <div className="grid grid-cols-1 gap-4 border-t border-stone-rule pt-8 sm:grid-cols-2">
+              <div className="grid grid-cols-1 gap-4 border-t border-stone-rule pt-8 @sm:grid-cols-2">
                 {post.pros && post.pros.length > 0 && (
                   <div className="border border-stone-rule bg-sky-soft/45 p-5">
                     <div className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-forest">
@@ -432,10 +432,9 @@ export default function BlogArticleClient() {
               </div>
             )}
 
-            {/* FAQ Accordion */}
             {post.faqs && post.faqs.length > 0 && (
               <section className="space-y-3 border-t border-stone-rule pt-8">
-                <h2 className="text-xl font-bold tracking-tight text-ink">
+                <h2 className="text-lg font-bold tracking-tight text-ink @sm:text-xl">
                   Frequently Asked Questions
                 </h2>
                 <div className="divide-y divide-stone-rule border border-stone-rule bg-white">
@@ -445,11 +444,9 @@ export default function BlogArticleClient() {
                       <div key={idx}>
                         <button
                           type="button"
-                          onClick={() =>
-                            setOpenFaqIndex(isOpen ? null : idx)
-                          }
+                          onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
                           aria-expanded={isOpen}
-                          className="flex w-full items-center justify-between gap-4 px-5 py-4 text-left text-sm font-bold text-ink transition-colors hover:bg-sky-soft/40"
+                          className="flex w-full items-center justify-between gap-4 px-5 py-3.5 text-left text-sm font-bold text-ink transition-colors hover:bg-sky-soft/40"
                         >
                           <span>{faq.question}</span>
                           <ChevronDown
@@ -460,7 +457,7 @@ export default function BlogArticleClient() {
                           />
                         </button>
                         {isOpen && (
-                          <div className="border-t border-stone-rule bg-limestone/40 px-5 py-4 text-sm leading-relaxed text-ink-muted">
+                          <div className="border-t border-stone-rule bg-limestone/40 px-5 py-3.5 text-sm leading-relaxed text-ink-muted">
                             {faq.answer}
                           </div>
                         )}
@@ -471,34 +468,17 @@ export default function BlogArticleClient() {
               </section>
             )}
 
-            {/* FTC Affiliate & Transparency Disclosure */}
             <div className="border border-stone-rule bg-limestone/50 p-5 text-xs leading-relaxed text-ink-muted">
               <strong className="text-ink">Editorial Disclosure:</strong>{' '}
               {PUBLICATION_META.name} is reader-supported. Qualifying outbound
               partner links carry{' '}
               <code className="font-mono text-ink">rel=&quot;sponsored&quot;</code>{' '}
-              and may earn a referral commission at no extra cost to you. Review
-              our{' '}
-              <Link
-                href="/methodology"
-                className="font-semibold text-forest underline underline-offset-4"
-              >
-                testing methodology
-              </Link>{' '}
-              and{' '}
-              <Link
-                href="/disclosure"
-                className="font-semibold text-forest underline underline-offset-4"
-              >
-                affiliate disclosure
-              </Link>
-              .
+              and may earn a referral commission at no extra cost to you.
             </div>
           </div>
 
-          {/* Right 4 Cols: Sticky Table of Contents + CTA + Author E-E-A-T */}
-          <aside className="space-y-6 lg:col-span-4">
-            <div className="sticky top-24 space-y-6">
+          <aside className="space-y-6 @lg:col-span-4">
+            <div className="space-y-6 @lg:sticky @lg:top-24">
               {tocItems.length > 0 && (
                 <div className="border border-stone-rule bg-white p-5">
                   <div className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-ink">
@@ -513,7 +493,10 @@ export default function BlogArticleClient() {
                     {tocItems.map((item) => (
                       <li key={item.id}>
                         <a
-                          href={`#${item.id}`}
+                          href={isPreview ? '#' : `#${item.id}`}
+                          onClick={
+                            isPreview ? (e) => e.preventDefault() : undefined
+                          }
                           className="block border-l-2 border-stone-rule pl-3 text-ink-muted transition-colors hover:border-sky-jersey hover:text-forest"
                         >
                           {item.heading}
@@ -532,7 +515,7 @@ export default function BlogArticleClient() {
                   <p className="mt-1.5 text-sm font-semibold leading-snug">
                     Compare live pricing, hosting speeds, and verified CPA payouts.
                   </p>
-                  {isExternalCta ? (
+                  {isExternalCta && !isPreview ? (
                     <a
                       href={post.ctaUrl}
                       target="_blank"
@@ -544,7 +527,7 @@ export default function BlogArticleClient() {
                     </a>
                   ) : (
                     <Link
-                      href={post.ctaUrl}
+                      {...linkGuard(post.ctaUrl)}
                       className="mt-4 inline-flex w-full items-center justify-center gap-1.5 bg-white px-4 py-2 text-xs font-bold text-forest transition-opacity hover:opacity-95"
                     >
                       <span>{post.ctaLabel || 'Open 2027 Benchmarks'}</span>
@@ -568,23 +551,23 @@ export default function BlogArticleClient() {
           </aside>
         </div>
 
-        {/* Related Articles (Stable Non-Clickable Photos + Clickable Titles) */}
+        {/* Related Articles */}
         {relatedPosts.length > 0 && (
-          <section className="mt-14 border-t border-stone-rule pt-10">
+          <section className="mt-12 border-t border-stone-rule pt-9">
             <div className="mb-6 flex items-center gap-3">
               <h2 className="shrink-0 text-sm font-bold uppercase tracking-[0.08em] text-ink">
                 More from IQTools
               </h2>
               <div className="h-[2px] flex-1 bg-sky-jersey/50" />
               <Link
-                href="/"
+                {...linkGuard('/')}
                 className="shrink-0 text-[11px] font-bold uppercase tracking-wider text-forest hover:underline"
               >
                 All Guides
               </Link>
             </div>
 
-            <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
+            <div className="grid grid-cols-1 gap-6 @md:grid-cols-3">
               {relatedPosts.map((rel) => (
                 <article
                   key={rel.id}
@@ -604,7 +587,7 @@ export default function BlogArticleClient() {
                       </span>
                       <h3 className="text-sm font-bold leading-snug text-ink">
                         <Link
-                          href={getArticleHref(rel)}
+                          {...linkGuard(getArticleHref(rel))}
                           className="hover:text-forest hover:underline hover:underline-offset-4"
                         >
                           {rel.title}
@@ -623,4 +606,55 @@ export default function BlogArticleClient() {
       </article>
     </div>
   );
+}
+
+function RoutedBlogArticle() {
+  const searchParams = useSearchParams();
+  const slugParam = searchParams.get('slug') || '';
+  const [posts, setPosts] = useState<EditorialPost[]>(DEFAULT_EDITORIAL_POSTS);
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(LOCAL_POSTS_STORAGE_KEY);
+      if (raw) {
+        const parsed = sanitizePosts(JSON.parse(raw));
+        if (parsed && parsed.length > 0) {
+          setPosts(parsed);
+        }
+      }
+    } catch {
+      // Fall back cleanly to default posts
+    }
+  }, []);
+
+  const post = useMemo(() => {
+    if (!slugParam) return posts[0] ?? DEFAULT_EDITORIAL_POSTS[0];
+    return (
+      posts.find((p) => p.slug === slugParam || p.id === slugParam) ??
+      DEFAULT_EDITORIAL_POSTS.find(
+        (p) => p.slug === slugParam || p.id === slugParam
+      ) ??
+      null
+    );
+  }, [posts, slugParam]);
+
+  return <ArticleReaderView post={post} allPosts={posts} />;
+}
+
+export default function BlogArticleClient({
+  previewPost,
+  allPostsOverride,
+  isPreview = false,
+}: BlogArticleClientProps = {}) {
+  if (previewPost) {
+    return (
+      <ArticleReaderView
+        post={previewPost}
+        allPosts={allPostsOverride ?? DEFAULT_EDITORIAL_POSTS}
+        isPreview={isPreview}
+      />
+    );
+  }
+
+  return <RoutedBlogArticle />;
 }

@@ -13,7 +13,7 @@ export const metadata: Metadata = {
 
 export default function AdminPathPage() {
   return (
-    <section className="w-full bg-[#F0F2F5]">
+    <section className="min-h-screen w-full bg-[#F0F2F5]">
       <AdminWorkspaceClient />
     </section>
   );
