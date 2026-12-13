@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
@@ -44,6 +44,8 @@ import {
 interface WpAdminPostsManagerProps {
   posts: EditorialPost[];
   onPostsChange: (next: EditorialPost[]) => void;
+  initialEditPostId?: string | null;
+  onConsumeInitialEdit?: () => void;
 }
 
 type StudioViewMode = 'write' | 'split' | 'preview';
@@ -57,6 +59,8 @@ function estimateReadTime(content: string): string {
 export default function WpAdminPostsManager({
   posts,
   onPostsChange,
+  initialEditPostId = null,
+  onConsumeInitialEdit,
 }: WpAdminPostsManagerProps) {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -99,6 +103,15 @@ export default function WpAdminPostsManager({
     setIsCreatingNew(false);
     setUploadError(null);
   }
+
+  useEffect(() => {
+    if (!initialEditPostId) return;
+    const match = posts.find((p) => p.id === initialEditPostId);
+    if (match) {
+      openEditor(match, false, 'split');
+    }
+    onConsumeInitialEdit?.();
+  }, [initialEditPostId, posts, onConsumeInitialEdit]);
 
   function persistPosts(next: EditorialPost[], message?: string) {
     onPostsChange(next);

@@ -1,10 +1,13 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import {
   ArrowDown,
   ArrowLeft,
   ArrowUp,
+  ArrowUpRight,
+  FileText,
   Check,
   ChevronRight,
   Code2,
@@ -71,6 +74,8 @@ import {
 import {
   DEFAULT_EDITORIAL_POSTS,
   LOCAL_POSTS_STORAGE_KEY,
+  getArticleHref,
+  slugifyTitle,
   type EditorialPost,
 } from '@/lib/posts-schema';
 
@@ -86,6 +91,7 @@ interface AdminPageBuilderProps {
   onBlocksSaved: (blocks: HomepageBlock[]) => void;
   onPostsChange?: (posts: EditorialPost[]) => void;
   onNavbarChange?: (config: NavbarConfig) => void;
+  onEditFullArticle?: (postId: string) => void;
 }
 
 type PanelView = 'overview' | 'block' | 'element' | 'navbar';
@@ -181,6 +187,7 @@ export default function AdminPageBuilder({
   onBlocksSaved,
   onPostsChange,
   onNavbarChange,
+  onEditFullArticle,
 }: AdminPageBuilderProps) {
   const photoUploadRef = useRef<HTMLInputElement | null>(null);
 
@@ -627,6 +634,65 @@ export default function AdminPageBuilder({
                   <span>{swatch.name}</span>
                 </button>
               ))}
+            </div>
+          </div>
+
+          {/* Article Destination Link & Quick Actions */}
+          <div className="space-y-3 border-t border-stone-rule pt-4">
+            <div className="space-y-1">
+              <label className="block text-[11px] font-bold text-ink">
+                Visitor Article Link (Opens on Click)
+              </label>
+              <div className="flex items-center border border-stone-rule bg-limestone/60">
+                <span className="shrink-0 px-2 font-mono text-[10px] text-ink-muted">
+                  /article?slug=
+                </span>
+                <input
+                  type="text"
+                  value={post.slug}
+                  onChange={(e) => {
+                    const nextSlug = slugifyTitle(e.target.value);
+                    updatePostsLive((prev) =>
+                      prev.map((p) =>
+                        p.id === post.id
+                          ? {
+                              ...p,
+                              slug: nextSlug,
+                              href: `/article?slug=${encodeURIComponent(nextSlug)}`,
+                            }
+                          : p
+                      )
+                    );
+                  }}
+                  className="w-full bg-white px-2 py-1.5 font-mono text-[11px] text-ink"
+                />
+              </div>
+              <p className="text-[10px] leading-snug text-ink-muted">
+                When a real visitor clicks this title on your homepage, it opens
+                this full blog reading page.
+              </p>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              {onEditFullArticle && (
+                <button
+                  type="button"
+                  onClick={() => onEditFullArticle(post.id)}
+                  className="inline-flex w-full items-center justify-center gap-1.5 bg-sky-jersey-gradient px-3 py-2 text-xs font-semibold text-white shadow-xs transition-opacity hover:opacity-95"
+                >
+                  <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Edit Full Blog Article</span>
+                </button>
+              )}
+
+              <Link
+                href={getArticleHref(post)}
+                target="_blank"
+                className="inline-flex w-full items-center justify-center gap-1.5 border border-stone-rule bg-white px-3 py-2 text-xs font-semibold text-forest transition-colors hover:border-forest hover:bg-sky-soft/50"
+              >
+                <span>Open Live Blog Page</span>
+                <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
             </div>
           </div>
         </div>

@@ -104,6 +104,9 @@ export default function AdminWorkspaceClient() {
   const [token, setToken] = useState<string | null>(null);
   const [activeUser, setActiveUser] = useState<string | null>(null);
   const [section, setSection] = useState<WpSection>('dashboard');
+  const [editPostIdFromBuilder, setEditPostIdFromBuilder] = useState<
+    string | null
+  >(null);
 
   // Auth form fields
   const [usernameInput, setUsernameInput] = useState('');
@@ -755,6 +758,8 @@ export default function AdminWorkspaceClient() {
             <WpAdminPostsManager
               posts={posts}
               onPostsChange={(next) => setPosts(next)}
+              initialEditPostId={editPostIdFromBuilder}
+              onConsumeInitialEdit={() => setEditPostIdFromBuilder(null)}
             />
           )}
 
@@ -771,6 +776,10 @@ export default function AdminWorkspaceClient() {
               onBlocksSaved={(saved) => setLayoutBlocks(saved)}
               onPostsChange={(nextPosts) => setPosts(nextPosts)}
               onNavbarChange={(nextNav) => setNavbarConfig(nextNav)}
+              onEditFullArticle={(postId) => {
+                setEditPostIdFromBuilder(postId);
+                setSection('posts');
+              }}
             />
           )}
 
