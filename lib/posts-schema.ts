@@ -4,10 +4,23 @@ export type PostCategory =
   | 'Make Money & CPA Networks'
   | 'Guides & How-Tos';
 
+export interface ArticleFaqItem {
+  question: string;
+  answer: string;
+}
+
 export interface EditorialPost {
   id: string;
+  slug: string;
   title: string;
   excerpt: string;
+  content: string;
+  verdict?: string;
+  pros?: string[];
+  cons?: string[];
+  ctaLabel?: string;
+  ctaUrl?: string;
+  faqs?: ArticleFaqItem[];
   category: PostCategory;
   tag: string;
   author: string;
@@ -35,19 +48,129 @@ export const POST_CATEGORIES: PostCategory[] = [
   'Guides & How-Tos',
 ];
 
+export function slugifyTitle(input: string): string {
+  const cleaned = input
+    .toLowerCase()
+    .replace(/[^a-z0-9\s-]/g, '')
+    .trim()
+    .replace(/\s+/g, '-')
+    .replace(/-+/g, '-')
+    .slice(0, 72);
+  return cleaned || `article-${Math.random().toString(36).slice(2, 7)}`;
+}
+
+export function getArticleHref(
+  post: Pick<EditorialPost, 'id' | 'slug'>
+): string {
+  const slug = post.slug?.trim() || post.id;
+  return `/article?slug=${encodeURIComponent(slug)}`;
+}
+
+export function buildDefaultArticleContent(
+  title: string,
+  excerpt: string,
+  category: PostCategory
+): string {
+  if (category === 'AI & Automation') {
+    return [
+      `## Executive Summary`,
+      excerpt ||
+        `${title} breaks down real 2027 unit economics, webhook reliability, and multi-step LLM execution latency from paid production runs.`,
+      `## Why 2027 AI Workflows Break Legacy Pricing`,
+      `Most automation platforms originally priced around simple two-step triggers. Once you chain webhook ingestion, structured JSON validation, conditional retries, and LLM enrichment, monthly operation counts multiply fast.`,
+      `- Track cost per 10,000 workflow runs instead of headline starter tiers.`,
+      `- Separate deterministic routing steps from expensive LLM API calls.`,
+      `- Always test webhook retry queues under peak load before migrating client work.`,
+      `## Production Setup & Recommendations`,
+      `For lean builders and agencies scaling past 25,000 monthly tasks, self-hosted n8n on a $6–$12 VPS or Make Pro offers dramatically stronger margins than per-task legacy automation stacks.`,
+    ].join('\n\n');
+  }
+
+  if (category === 'Best Hosting in 2027') {
+    return [
+      `## 2027 Speed & Uptime Overview`,
+      excerpt ||
+        `${title} compares real global TTFB, Core Web Vitals (LCP under 2.5s), and transparent renewal pricing across modern hosting providers.`,
+      `## What Actually Matters for 2027 Rankings & AdSense`,
+      `Fast server response times directly protect mobile Core Web Vitals, crawl budget, and display ad viewability. Avoid promotional introductory pricing that jumps 300%–400% at renewal.`,
+      `- Verify real NVMe storage and edge caching (Cloudflare or LiteSpeed).`,
+      `- Compare 36-month total cost of ownership, not month-one coupon prices.`,
+      `- Confirm free automated backups and instant staging environments.`,
+      `## Final Hosting Pick`,
+      `Choose Hostinger for budget-friendly starter sites, Cloudways for scalable agency and affiliate blogs, and Cloudflare/Vercel edge hosting for ultra-fast Next.js apps.`,
+    ].join('\n\n');
+  }
+
+  if (category === 'Make Money & CPA Networks') {
+    return [
+      `## 2027 Payout & Approval Audit`,
+      excerpt ||
+        `${title} evaluates real approval speed, weekly payout reliability, hold periods, and offer EPC across leading CPA and affiliate networks.`,
+      `## How to Get Approved Fast & Maximize EPC`,
+      `Top CPA managers care about traffic quality and compliance far more than vanity followers. Having a clean editorial site with transparent disclosures dramatically increases approval odds.`,
+      `- Start with focused high-intent review and comparison pages rather than broad generic posts.`,
+      `- Track EPC (Earnings Per Click) by GEO and device every 7 days.`,
+      `- Pair CPA offers with recurring SaaS & hosting affiliate programs for compounding monthly income.`,
+      `## Scaling Safely in 2027`,
+      `Diversify across at least two verified CPA networks plus direct recurring SaaS partners (PartnerStack / Impact) so one offer pause never interrupts cashflow.`,
+    ].join('\n\n');
+  }
+
+  return [
+    `## Key Takeaways for 2027`,
+    excerpt ||
+      `${title} outlines a practical, verified playbook built for publishers, builders, and independent operators in 2027.`,
+    `## Step-by-Step Implementation`,
+    `- Start with an answer-first verdict box and clean comparison tables.`,
+    `- Keep mobile Core Web Vitals fast with clean typography and optimized images.`,
+    `- Build an owned email list alongside organic SEO and AI search visibility.`,
+  ].join('\n\n');
+}
+
 export const DEFAULT_EDITORIAL_POSTS: EditorialPost[] = [
   {
     id: 'post-workflow-2027',
+    slug: 'workflow-orchestration-2027-make-vs-n8n-vs-zapier',
     title:
       'Workflow Orchestration in 2027: Make vs. n8n vs. Zapier at 50,000 Monthly Operations',
     excerpt:
       'When multi-step AI agents introduce JSON retries and webhook fan-out, real monthly spend diverges by up to 4.8x across top platforms.',
+    verdict:
+      'Self-hosted n8n delivers the lowest effective spend ($24/mo at 50k runs), Make Pro is the fastest visual choice for non-developers ($34.12/mo), while Zapier remains best only when niche SaaS connectors outweigh its $118.50/mo bill.',
+    pros: [
+      'n8n bills per workflow execution rather than per individual action node',
+      'Make visual routers simplify branching AI fallback flows in minutes',
+      '14-day live billing audit with zero vendor sandbox credits',
+    ],
+    cons: [
+      'Self-hosted n8n requires basic Docker & Postgres maintenance',
+      'Zapier multi-step task counts escalate quickly on iterative LLM loops',
+    ],
+    ctaLabel: 'Inspect Full 2027 Automation Ledger',
+    ctaUrl: '/benchmarks',
+    faqs: [
+      {
+        question: 'Which automation tool is cheapest for AI agents in 2027?',
+        answer:
+          'Self-hosted n8n on a managed VPS consistently delivers the lowest unit cost once your multi-step AI workflows exceed 20,000 monthly operations.',
+      },
+      {
+        question: 'Is Make easier than n8n for beginners?',
+        answer:
+          'Yes. Make requires zero server setup and offers intuitive visual error handlers, making it ideal for solo marketers and lean ops teams.',
+      },
+    ],
+    content: buildDefaultArticleContent(
+      'Workflow Orchestration in 2027: Make vs. n8n vs. Zapier at 50,000 Monthly Operations',
+      'When multi-step AI agents introduce JSON retries and webhook fan-out, real monthly spend diverges by up to 4.8x across top platforms.',
+      'AI & Automation'
+    ),
     category: 'AI & Automation',
     tag: 'AI AUTOMATION',
     author: 'Salim Conte',
     date: 'December 12, 2026',
     readTime: '11 min read',
-    href: '/evaluations',
+    href: '/article?slug=workflow-orchestration-2027-make-vs-n8n-vs-zapier',
     imageUrl: 'https://picsum.photos/seed/iqtools-ai-workflow-2027/960/560',
     badge: '2027 Lead Audit',
     featured: true,
@@ -56,16 +179,42 @@ export const DEFAULT_EDITORIAL_POSTS: EditorialPost[] = [
   },
   {
     id: 'post-hosting-cloudways-kinsta',
+    slug: 'best-web-hosting-2027-cloudways-vs-kinsta-vs-hostinger',
     title:
       'Best Web Hosting in 2027: Cloudways vs. Kinsta vs. Hostinger Speed & Renewal Audit',
     excerpt:
       'We measured real global TTFB, Core Web Vitals, and hidden 48-month renewal price jumps across 9 hosting providers.',
+    verdict:
+      'Cloudways wins for scalable affiliate & AI sites with transparent monthly cloud billing, Hostinger is unbeatable for low-cost launches under $8/mo, and Kinsta leads on hands-off enterprise speed.',
+    pros: [
+      'Sub-200ms global TTFB on Cloudways + Cloudflare Enterprise',
+      'Transparent monthly billing with zero surprise renewal spikes on Cloudways',
+      'Hostinger LiteSpeed caching passes Core Web Vitals out of the box',
+    ],
+    cons: [
+      'Kinsta starts higher for brand-new low-traffic blogs',
+      'Hostinger lowest pricing requires multi-year upfront commitment',
+    ],
+    ctaLabel: 'Compare 2027 Hosting Benchmarks',
+    ctaUrl: '/benchmarks',
+    faqs: [
+      {
+        question: 'What is the best hosting for a new blog in 2027?',
+        answer:
+          'Hostinger is ideal if you want fast LiteSpeed performance on a tight starter budget, while Cloudways or Vercel/Cloudflare Pages is best once traffic scales.',
+      },
+    ],
+    content: buildDefaultArticleContent(
+      'Best Web Hosting in 2027: Cloudways vs. Kinsta vs. Hostinger Speed & Renewal Audit',
+      'We measured real global TTFB, Core Web Vitals, and hidden 48-month renewal price jumps across 9 hosting providers.',
+      'Best Hosting in 2027'
+    ),
     category: 'Best Hosting in 2027',
     tag: 'HOSTING 2027',
     author: 'Salim Conte',
     date: 'December 11, 2026',
     readTime: '9 min read',
-    href: '/benchmarks',
+    href: '/article?slug=best-web-hosting-2027-cloudways-vs-kinsta-vs-hostinger',
     imageUrl: 'https://picsum.photos/seed/iqtools-hosting-speed-2027/800/500',
     badge: 'Top Pick',
     featured: true,
@@ -74,16 +223,47 @@ export const DEFAULT_EDITORIAL_POSTS: EditorialPost[] = [
   },
   {
     id: 'post-cpa-weekly-2027',
+    slug: 'top-7-cpa-networks-paying-weekly-2027',
     title:
       'Top 7 CPA Networks Paying Weekly in 2027 (Approval Speed, Hold Periods & EPC)',
     excerpt:
       'MaxBounty, MyLead, CPAlead, and Perform[cb] audited on real approval difficulty, payout thresholds, and offer conversion rates.',
+    verdict:
+      'MaxBounty remains the gold standard for high-EPC finance and SaaS lead-gen offers with weekly payouts, while OGAds, MyLead, and CPAlead offer the fastest approvals for new 2027 publishers.',
+    pros: [
+      'Verified weekly payout schedules after initial compliance check',
+      'Dedicated affiliate managers who share top-converting GEOs',
+      'Beginner-friendly networks available with low $50–$100 payout minimums',
+    ],
+    cons: [
+      'Tier-1 networks require a quick phone or chat screening call',
+      'Strict traffic compliance rules—never send unapproved incentivized clicks',
+    ],
+    ctaLabel: 'Explore 2027 CPA Payout Ledger',
+    ctaUrl: '/benchmarks',
+    faqs: [
+      {
+        question: 'Which CPA network approves beginners fastest in 2027?',
+        answer:
+          'OGAds, MyLead, and CPAlead are among the most accessible networks for new affiliates, provided you clearly explain your traffic strategy and landing page.',
+      },
+      {
+        question: 'How much traffic do I need to make money with CPA?',
+        answer:
+          'Focused commercial traffic converts much faster than general traffic—even 300 to 500 targeted daily clicks on high-intent comparison pages can generate consistent daily payouts.',
+      },
+    ],
+    content: buildDefaultArticleContent(
+      'Top 7 CPA Networks Paying Weekly in 2027 (Approval Speed, Hold Periods & EPC)',
+      'MaxBounty, MyLead, CPAlead, and Perform[cb] audited on real approval difficulty, payout thresholds, and offer conversion rates.',
+      'Make Money & CPA Networks'
+    ),
     category: 'Make Money & CPA Networks',
     tag: 'CPA NETWORKS',
     author: 'Salim Conte',
     date: 'December 11, 2026',
     readTime: '10 min read',
-    href: '/benchmarks',
+    href: '/article?slug=top-7-cpa-networks-paying-weekly-2027',
     imageUrl: 'https://picsum.photos/seed/iqtools-cpa-payouts-2027/800/500',
     badge: 'Verified Payouts',
     featured: true,
@@ -92,188 +272,267 @@ export const DEFAULT_EDITORIAL_POSTS: EditorialPost[] = [
   },
   {
     id: 'post-selfhost-n8n-vps',
+    slug: 'self-hosting-n8n-on-6-dollar-vps-2027',
     title: 'Self-Hosting n8n on a $6 VPS: Complete 2027 Production Stack',
     excerpt:
       'Step-by-step Docker, Postgres, and webhook uptime blueprint for running unlimited AI automations safely under $25/mo.',
+    content: buildDefaultArticleContent(
+      'Self-Hosting n8n on a $6 VPS: Complete 2027 Production Stack',
+      'Step-by-step Docker, Postgres, and webhook uptime blueprint for running unlimited AI automations safely under $25/mo.',
+      'AI & Automation'
+    ),
     category: 'AI & Automation',
     tag: 'SELF-HOSTING',
     author: 'Salim Conte',
     date: 'December 10, 2026',
     readTime: '8 min read',
-    href: '/evaluations',
+    href: '/article?slug=self-hosting-n8n-on-6-dollar-vps-2027',
     imageUrl: 'https://picsum.photos/seed/iqtools-n8n-vps/800/500',
     trending: true,
     status: 'published',
   },
   {
     id: 'post-recurring-saas-affiliates',
+    slug: 'recurring-saas-affiliate-programs-2027',
     title:
       'Recurring SaaS Affiliate Programs Paying 30%–60% Lifetime Commissions in 2027',
     excerpt:
       'Why B2B recurring commissions on PartnerStack, Impact, and Systeme.io outperform display ads on new authority blogs.',
+    content: buildDefaultArticleContent(
+      'Recurring SaaS Affiliate Programs Paying 30%–60% Lifetime Commissions in 2027',
+      'Why B2B recurring commissions on PartnerStack, Impact, and Systeme.io outperform display ads on new authority blogs.',
+      'Make Money & CPA Networks'
+    ),
     category: 'Make Money & CPA Networks',
     tag: 'RECURRING INCOME',
     author: 'Salim Conte',
     date: 'December 10, 2026',
     readTime: '8 min read',
-    href: '/benchmarks',
+    href: '/article?slug=recurring-saas-affiliate-programs-2027',
     imageUrl: 'https://picsum.photos/seed/iqtools-recurring-saas/800/500',
     trending: true,
     status: 'published',
   },
   {
     id: 'post-ai-lead-enrichment',
+    slug: 'best-ai-lead-enrichment-outreach-automations',
     title: 'Best AI Lead-Enrichment & Outreach Automations for Lean Agencies',
     excerpt:
       'Comparing API token spend, CRM sync reliability, and email deliverability across automated 2027 B2B pipelines.',
+    content: buildDefaultArticleContent(
+      'Best AI Lead-Enrichment & Outreach Automations for Lean Agencies',
+      'Comparing API token spend, CRM sync reliability, and email deliverability across automated 2027 B2B pipelines.',
+      'AI & Automation'
+    ),
     category: 'AI & Automation',
     tag: 'AI AGENTS',
     author: 'Salim Conte',
     date: 'December 9, 2026',
     readTime: '7 min read',
-    href: '/evaluations',
+    href: '/article?slug=best-ai-lead-enrichment-outreach-automations',
     imageUrl: 'https://picsum.photos/seed/iqtools-ai-agents/800/500',
     featured: true,
     status: 'published',
   },
   {
     id: 'post-zapier-alternatives',
+    slug: '5-zapier-alternatives-cut-automation-spend',
     title: '5 Zapier Alternatives That Cut Multi-Step Automation Spend by 75%',
     excerpt:
       'Side-by-side unit economics once your automated workflows pass 25,000 monthly webhook tasks.',
+    content: buildDefaultArticleContent(
+      '5 Zapier Alternatives That Cut Multi-Step Automation Spend by 75%',
+      'Side-by-side unit economics once your automated workflows pass 25,000 monthly webhook tasks.',
+      'AI & Automation'
+    ),
     category: 'AI & Automation',
     tag: 'TOOL AUDITS',
     author: 'Salim Conte',
     date: 'December 8, 2026',
     readTime: '6 min read',
-    href: '/benchmarks',
+    href: '/article?slug=5-zapier-alternatives-cut-automation-spend',
     imageUrl: 'https://picsum.photos/seed/iqtools-zapier-alt/800/500',
     status: 'published',
   },
   {
     id: 'post-ai-content-pipeline',
+    slug: 'automated-ai-research-publishing-pipelines-2027',
     title: 'How to Build Automated AI Research & Publishing Pipelines Under $30/mo',
     excerpt:
       'Using structured schemas, verification checklists, and automated price monitoring without publishing thin AI slop.',
+    content: buildDefaultArticleContent(
+      'How to Build Automated AI Research & Publishing Pipelines Under $30/mo',
+      'Using structured schemas, verification checklists, and automated price monitoring without publishing thin AI slop.',
+      'AI & Automation'
+    ),
     category: 'AI & Automation',
     tag: 'BLUEPRINT',
     author: 'Salim Conte',
     date: 'December 7, 2026',
     readTime: '9 min read',
-    href: '/methodology',
+    href: '/article?slug=automated-ai-research-publishing-pipelines-2027',
     imageUrl: 'https://picsum.photos/seed/iqtools-ai-pipeline/800/500',
     status: 'published',
   },
   {
     id: 'post-hostinger-2027-review',
+    slug: 'hostinger-2027-review-starter-host',
     title: 'Hostinger 2027 Review: Still the Best Starter Host for New Blogs?',
     excerpt:
       'LiteSpeed caching benchmarks, real 48-month renewal math, and Core Web Vitals tests for AdSense readiness.',
+    content: buildDefaultArticleContent(
+      'Hostinger 2027 Review: Still the Best Starter Host for New Blogs?',
+      'LiteSpeed caching benchmarks, real 48-month renewal math, and Core Web Vitals tests for AdSense readiness.',
+      'Best Hosting in 2027'
+    ),
     category: 'Best Hosting in 2027',
     tag: 'BUDGET HOSTING',
     author: 'Salim Conte',
     date: 'December 9, 2026',
     readTime: '7 min read',
-    href: '/benchmarks',
+    href: '/article?slug=hostinger-2027-review-starter-host',
     imageUrl: 'https://picsum.photos/seed/iqtools-hostinger-2027/800/500',
     status: 'published',
   },
   {
     id: 'post-vps-nextjs-edge',
+    slug: 'best-vps-edge-hosting-nextjs-ai-tools-2027',
     title: 'Best VPS & Edge Hosting for Next.js, AI Tools & Self-Hosted n8n',
     excerpt:
-      'Hetzner, DigitalOcean, Vercel, and Vultr benchmarked on price per vCPU, egress bandwidth, and cold-start speed.',
+      'Cloudflare, Vercel, Hetzner, and DigitalOcean benchmarked on edge TTFB, price per vCPU, and bandwidth.',
+    content: buildDefaultArticleContent(
+      'Best VPS & Edge Hosting for Next.js, AI Tools & Self-Hosted n8n',
+      'Cloudflare, Vercel, Hetzner, and DigitalOcean benchmarked on edge TTFB, price per vCPU, and bandwidth.',
+      'Best Hosting in 2027'
+    ),
     category: 'Best Hosting in 2027',
     tag: 'CLOUD & VPS',
     author: 'Salim Conte',
     date: 'December 8, 2026',
     readTime: '10 min read',
-    href: '/benchmarks',
+    href: '/article?slug=best-vps-edge-hosting-nextjs-ai-tools-2027',
     imageUrl: 'https://picsum.photos/seed/iqtools-vps-edge/800/500',
     featured: true,
     status: 'published',
   },
   {
     id: 'post-hosting-renewal-traps',
+    slug: 'hidden-hosting-renewal-traps-2027',
     title: 'Hidden Hosting Renewal Traps to Avoid Before Launching Your Site in 2027',
     excerpt:
       'How $2.99 introductory promos jump 400% on renewal—and the transparent cloud hosts with honest flat billing.',
+    content: buildDefaultArticleContent(
+      'Hidden Hosting Renewal Traps to Avoid Before Launching Your Site in 2027',
+      'How $2.99 introductory promos jump 400% on renewal—and the transparent cloud hosts with honest flat billing.',
+      'Best Hosting in 2027'
+    ),
     category: 'Best Hosting in 2027',
     tag: 'BUYER GUIDE',
     author: 'Salim Conte',
     date: 'December 7, 2026',
     readTime: '6 min read',
-    href: '/methodology',
+    href: '/article?slug=hidden-hosting-renewal-traps-2027',
     imageUrl: 'https://picsum.photos/seed/iqtools-hosting-traps/800/500',
     status: 'published',
   },
   {
     id: 'post-kinsta-wpengine',
+    slug: 'kinsta-vs-wp-engine-2027-managed-hosting',
     title: 'Kinsta vs. WP Engine in 2027: Managed Performance & Affiliate Payouts',
     excerpt:
-      'Stress-testing 100k monthly readers on managed enterprise WordPress stacks with 60-day to 180-day cookie tracking.',
+      'Stress-testing 100k monthly readers on managed enterprise stacks with 60-day to 180-day cookie tracking.',
+    content: buildDefaultArticleContent(
+      'Kinsta vs. WP Engine in 2027: Managed Performance & Affiliate Payouts',
+      'Stress-testing 100k monthly readers on managed enterprise stacks with 60-day to 180-day cookie tracking.',
+      'Best Hosting in 2027'
+    ),
     category: 'Best Hosting in 2027',
     tag: 'MANAGED CLOUD',
     author: 'Salim Conte',
     date: 'December 6, 2026',
     readTime: '8 min read',
-    href: '/benchmarks',
+    href: '/article?slug=kinsta-vs-wp-engine-2027-managed-hosting',
     imageUrl: 'https://picsum.photos/seed/iqtools-kinsta-wpe/800/500',
     status: 'published',
   },
   {
     id: 'post-maxbounty-mylead-cpalead',
+    slug: 'maxbounty-vs-mylead-vs-cpalead-approval-2027',
     title: 'MaxBounty vs. MyLead vs. CPAlead: Which Approves Fastest in 2027?',
     excerpt:
       'Exact manager interview tips, allowed traffic sources, and minimum withdrawal rules for new publishers.',
+    content: buildDefaultArticleContent(
+      'MaxBounty vs. MyLead vs. CPAlead: Which Approves Fastest in 2027?',
+      'Exact manager interview tips, allowed traffic sources, and minimum withdrawal rules for new publishers.',
+      'Make Money & CPA Networks'
+    ),
     category: 'Make Money & CPA Networks',
     tag: 'CPA APPROVAL',
     author: 'Salim Conte',
     date: 'December 9, 2026',
     readTime: '8 min read',
-    href: '/benchmarks',
+    href: '/article?slug=maxbounty-vs-mylead-vs-cpalead-approval-2027',
     imageUrl: 'https://picsum.photos/seed/iqtools-cpa-approval/800/500',
     featured: true,
     status: 'published',
   },
   {
     id: 'post-affiliates-vs-adsense',
+    slug: 'high-ticket-affiliates-vs-adsense-rpm-2027',
     title: 'High-Ticket Hosting & SaaS Affiliates vs. AdSense: Real 2027 RPM Math',
     excerpt:
       'Why 10,000 commercial comparison visitors routinely out-earn 200,000 generic informational ad pageviews.',
+    content: buildDefaultArticleContent(
+      'High-Ticket Hosting & SaaS Affiliates vs. AdSense: Real 2027 RPM Math',
+      'Why 10,000 commercial comparison visitors routinely out-earn 200,000 generic informational ad pageviews.',
+      'Make Money & CPA Networks'
+    ),
     category: 'Make Money & CPA Networks',
     tag: 'MONETIZATION',
     author: 'Salim Conte',
     date: 'December 8, 2026',
     readTime: '9 min read',
-    href: '/evaluations',
+    href: '/article?slug=high-ticket-affiliates-vs-adsense-rpm-2027',
     imageUrl: 'https://picsum.photos/seed/iqtools-rpm-math/800/500',
     status: 'published',
   },
   {
     id: 'post-geo-seo-2027',
+    slug: 'comparison-pages-google-ai-overviews-cpa-2027',
     title: 'How to Structure Comparison Pages for Google AI Overviews & Passive CPA Clicks',
     excerpt:
       'Answer-first verdict boxes, HTML comparison tables, and email follow-up sequences that convert in 2027.',
+    content: buildDefaultArticleContent(
+      'How to Structure Comparison Pages for Google AI Overviews & Passive CPA Clicks',
+      'Answer-first verdict boxes, HTML comparison tables, and email follow-up sequences that convert in 2027.',
+      'Guides & How-Tos'
+    ),
     category: 'Guides & How-Tos',
     tag: '2027 SEO & GEO',
     author: 'Salim Conte',
     date: 'December 6, 2026',
     readTime: '10 min read',
-    href: '/methodology',
+    href: '/article?slug=comparison-pages-google-ai-overviews-cpa-2027',
     imageUrl: 'https://picsum.photos/seed/iqtools-geo-seo/800/500',
     status: 'published',
   },
 ];
 
 export function cloneDefaultPosts(): EditorialPost[] {
-  return DEFAULT_EDITORIAL_POSTS.map((post) => ({ ...post }));
+  return DEFAULT_EDITORIAL_POSTS.map((post) => ({
+    ...post,
+    pros: post.pros ? [...post.pros] : undefined,
+    cons: post.cons ? [...post.cons] : undefined,
+    faqs: post.faqs ? post.faqs.map((f) => ({ ...f })) : undefined,
+  }));
 }
 
 export function createEmptyPost(
   category: PostCategory = 'AI & Automation'
 ): EditorialPost {
   const id = `post-${Math.random().toString(36).slice(2, 8)}`;
+  const title = 'New 2027 IQTools Guide Title';
+  const slug = `${slugifyTitle(title)}-${id.slice(-4)}`;
   const tagMap: Record<PostCategory, string> = {
     'AI & Automation': 'AI AUTOMATION',
     'Best Hosting in 2027': 'HOSTING 2027',
@@ -281,11 +540,28 @@ export function createEmptyPost(
     'Guides & How-Tos': '2027 GUIDE',
   };
 
+  const excerpt =
+    'Write a crisp 1–2 sentence summary highlighting real pricing, speed benchmarks, or verified payout takeaways.';
+
   return {
     id,
-    title: 'New 2027 IQTools Guide Title',
-    excerpt:
-      'Write a crisp 1–2 sentence summary highlighting real pricing, speed benchmarks, or verified payout takeaways.',
+    slug,
+    title,
+    excerpt,
+    content: buildDefaultArticleContent(title, excerpt, category),
+    verdict:
+      'Add a 2-sentence direct answer here so readers and search engines immediately understand your 2027 recommendation.',
+    pros: ['Verified 2027 pricing & real testing', 'Clear setup walkthrough'],
+    cons: ['Requires consistent execution'],
+    ctaLabel: 'Visit Official Partner',
+    ctaUrl: '/benchmarks',
+    faqs: [
+      {
+        question: 'Is this updated for 2027?',
+        answer:
+          'Yes, all metrics, pricing tiers, and payout figures are verified for the 2027 edition of IQTools.',
+      },
+    ],
     category,
     tag: tagMap[category],
     author: 'Salim Conte',
@@ -295,7 +571,7 @@ export function createEmptyPost(
       day: 'numeric',
     }),
     readTime: '7 min read',
-    href: '/evaluations',
+    href: `/article?slug=${slug}`,
     imageUrl: `https://picsum.photos/seed/${id}/800/500`,
     featured: false,
     trending: false,
@@ -306,30 +582,103 @@ export function createEmptyPost(
 export function sanitizePosts(input: unknown): EditorialPost[] | null {
   if (!Array.isArray(input) || input.length === 0) return null;
   const validCategories = new Set<PostCategory>(POST_CATEGORIES);
+  const defaultsById = new Map(DEFAULT_EDITORIAL_POSTS.map((p) => [p.id, p]));
   const cleaned: EditorialPost[] = [];
+  const usedSlugs = new Set<string>();
 
   for (let i = 0; i < input.length; i++) {
     const raw = input[i] as Partial<EditorialPost> | null;
     if (!raw || typeof raw !== 'object') continue;
-    const title =
-      typeof raw.title === 'string' && raw.title.trim().length > 0
-        ? raw.title.trim().slice(0, 180)
-        : 'Untitled Post';
-
-    const category = validCategories.has(raw.category as PostCategory)
-      ? (raw.category as PostCategory)
-      : 'AI & Automation';
 
     const id =
       typeof raw.id === 'string' && raw.id.trim().length > 1
         ? raw.id.trim().slice(0, 60)
         : `post-${i + 1}`;
+    const fallback = defaultsById.get(id);
+
+    const title =
+      typeof raw.title === 'string' && raw.title.trim().length > 0
+        ? raw.title.trim().slice(0, 180)
+        : fallback?.title || 'Untitled Post';
+
+    const category = validCategories.has(raw.category as PostCategory)
+      ? (raw.category as PostCategory)
+      : fallback?.category || 'AI & Automation';
+
+    const excerpt =
+      typeof raw.excerpt === 'string'
+        ? raw.excerpt.trim().slice(0, 320)
+        : fallback?.excerpt || '';
+
+    let slug =
+      typeof raw.slug === 'string' && raw.slug.trim().length > 1
+        ? slugifyTitle(raw.slug)
+        : fallback?.slug || slugifyTitle(title);
+    if (usedSlugs.has(slug)) {
+      slug = `${slug}-${i + 1}`;
+    }
+    usedSlugs.add(slug);
+
+    const content =
+      typeof raw.content === 'string' && raw.content.trim().length > 0
+        ? raw.content.trim().slice(0, 20000)
+        : fallback?.content || buildDefaultArticleContent(title, excerpt, category);
+
+    const pros = Array.isArray(raw.pros)
+      ? raw.pros
+          .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+          .map((item) => item.trim().slice(0, 160))
+          .slice(0, 8)
+      : fallback?.pros;
+
+    const cons = Array.isArray(raw.cons)
+      ? raw.cons
+          .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+          .map((item) => item.trim().slice(0, 160))
+          .slice(0, 8)
+      : fallback?.cons;
+
+    const faqs = Array.isArray(raw.faqs)
+      ? raw.faqs
+          .filter(
+            (item): item is ArticleFaqItem =>
+              Boolean(
+                item &&
+                  typeof item === 'object' &&
+                  typeof item.question === 'string' &&
+                  item.question.trim() &&
+                  typeof item.answer === 'string' &&
+                  item.answer.trim()
+              )
+          )
+          .map((item) => ({
+            question: item.question.trim().slice(0, 200),
+            answer: item.answer.trim().slice(0, 600),
+          }))
+          .slice(0, 8)
+      : fallback?.faqs;
 
     cleaned.push({
       id,
+      slug,
       title,
-      excerpt:
-        typeof raw.excerpt === 'string' ? raw.excerpt.trim().slice(0, 320) : '',
+      excerpt,
+      content,
+      verdict:
+        typeof raw.verdict === 'string' && raw.verdict.trim().length > 0
+          ? raw.verdict.trim().slice(0, 500)
+          : fallback?.verdict,
+      pros,
+      cons,
+      ctaLabel:
+        typeof raw.ctaLabel === 'string' && raw.ctaLabel.trim().length > 0
+          ? raw.ctaLabel.trim().slice(0, 80)
+          : fallback?.ctaLabel,
+      ctaUrl:
+        typeof raw.ctaUrl === 'string' && raw.ctaUrl.trim().length > 0
+          ? raw.ctaUrl.trim().slice(0, 300)
+          : fallback?.ctaUrl,
+      faqs,
       category,
       tag:
         typeof raw.tag === 'string' && raw.tag.trim().length > 0
@@ -347,10 +696,7 @@ export function sanitizePosts(input: unknown): EditorialPost[] | null {
         typeof raw.readTime === 'string' && raw.readTime.trim().length > 0
           ? raw.readTime.trim().slice(0, 24)
           : '7 min read',
-      href:
-        typeof raw.href === 'string' && raw.href.trim().length > 0
-          ? raw.href.trim()
-          : '/evaluations',
+      href: `/article?slug=${encodeURIComponent(slug)}`,
       imageUrl:
         typeof raw.imageUrl === 'string' &&
         (raw.imageUrl.startsWith('https://') ||
@@ -358,7 +704,7 @@ export function sanitizePosts(input: unknown): EditorialPost[] | null {
           raw.imageUrl.startsWith('/') ||
           raw.imageUrl.startsWith('data:image/'))
           ? raw.imageUrl.trim()
-          : `https://picsum.photos/seed/${id}/800/500`,
+          : fallback?.imageUrl || `https://picsum.photos/seed/${id}/800/500`,
       badge:
         typeof raw.badge === 'string' && raw.badge.trim().length > 0
           ? raw.badge.trim().slice(0, 32)

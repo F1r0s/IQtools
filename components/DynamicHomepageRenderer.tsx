@@ -24,6 +24,7 @@ import {
   DEFAULT_EDITORIAL_POSTS,
   LOCAL_POSTS_STORAGE_KEY,
   filterPostsByCategory,
+  getArticleHref,
   sanitizePosts,
   type EditorialPost,
 } from '@/lib/posts-schema';
@@ -238,8 +239,7 @@ export default function DynamicHomepageRenderer({
     }
 
     return (
-      <Link
-        {...renderLinkProps(post.href)}
+      <div
         className={`relative block overflow-hidden bg-sky-soft ${containerClass}`}
       >
         {imgEl}
@@ -259,7 +259,7 @@ export default function DynamicHomepageRenderer({
             </VasoGlassPill>
           </div>
         )}
-      </Link>
+      </div>
     );
   };
 
@@ -335,8 +335,8 @@ export default function DynamicHomepageRenderer({
     if (asLink) {
       return (
         <Link
-          {...renderLinkProps(post.href)}
-          className={className}
+          {...renderLinkProps(getArticleHref(post))}
+          className={`hover:underline hover:underline-offset-4 ${className}`}
           style={{ color: resolvedColor }}
         >
           {value}
