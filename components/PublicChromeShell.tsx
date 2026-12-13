@@ -2,6 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { usePathname } from 'next/navigation';
+import BannerSlotRenderer from '@/components/BannerSlotRenderer';
 import SiteHeader from '@/components/SiteHeader';
 import SiteFooter from '@/components/SiteFooter';
 
@@ -22,7 +23,9 @@ export default function PublicChromeShell({
   return (
     <>
       <SiteHeader />
-      <main className="flex-1">{children}</main>
+      <main className="flex-1">
+        <BannerSlotRenderer pathname={pathname}>{children}</BannerSlotRenderer>
+      </main>
       <SiteFooter />
     </>
   );

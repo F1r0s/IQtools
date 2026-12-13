@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import AdminPageBuilder from '@/components/AdminPageBuilder';
 import MaterialIcon from '@/components/MaterialIcon';
+import WpAdminBannersManager from '@/components/WpAdminBannersManager';
 import WpAdminPostsManager from '@/components/WpAdminPostsManager';
 import {
   COMMERCIAL_INDEX_BENCHMARKS,
@@ -28,6 +29,10 @@ import {
   sanitizeHomepageBlocks,
   type HomepageBlock,
 } from '@/lib/homepage-layout-schema';
+import {
+  loadStoredBanners,
+  type BannerSlotConfig,
+} from '@/lib/banners-schema';
 import {
   cloneDefaultNavbarConfig,
   loadStoredNavbarConfig,
@@ -52,6 +57,7 @@ type WpSection =
   | 'dashboard'
   | 'posts'
   | 'builder'
+  | 'banners'
   | 'benchmarks'
   | 'settings';
 
@@ -94,6 +100,7 @@ const WP_SIDEBAR_ITEMS: { id: WpSection; label: string; icon: string }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: 'dashboard' },
   { id: 'posts', label: 'Posts', icon: 'article' },
   { id: 'builder', label: 'Page Builder', icon: 'dashboard_customize' },
+  { id: 'banners', label: 'Banners & Ads', icon: 'campaign' },
   { id: 'benchmarks', label: 'Benchmarks', icon: 'table_chart' },
   { id: 'settings', label: 'Settings', icon: 'settings' },
 ];
@@ -132,6 +139,7 @@ export default function AdminWorkspaceClient() {
   const [navbarConfig, setNavbarConfig] = useState<NavbarConfig>(() =>
     cloneDefaultNavbarConfig()
   );
+  const [banners, setBanners] = useState<BannerSlotConfig[]>([]);
 
   // Benchmark quick-add form
   const [toolName, setToolName] = useState('');
@@ -186,6 +194,7 @@ export default function AdminWorkspaceClient() {
   async function hydrateWorkspace(bearerToken: string, mode: 'server' | 'static') {
     setPosts(loadLocalPosts());
     setNavbarConfig(loadStoredNavbarConfig());
+    setBanners(loadStoredBanners());
 
     if (mode === 'static') {
       setLayoutBlocks(loadLocalBlocks());
@@ -419,6 +428,7 @@ export default function AdminWorkspaceClient() {
       exportedAt: new Date().toISOString(),
       siteConfig,
       navbarConfig,
+      banners,
       blocks: layoutBlocks,
       posts,
       benchmarks,
@@ -737,6 +747,14 @@ export default function AdminWorkspaceClient() {
                       <MaterialIcon name="article" size={16} />
                       <span>Manage Articles &amp; Posts</span>
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => setSection('banners')}
+                      className="inline-flex items-center gap-1.5 border border-sky-border bg-sky-soft px-4 py-2 text-xs font-semibold text-forest hover:bg-sky-jersey hover:text-white"
+                    >
+                      <MaterialIcon name="campaign" size={16} />
+                      <span>Manage Banners &amp; Ads ({banners.filter((b) => b.enabled).length})</span>
+                    </button>
                   </div>
                 </div>
 
@@ -780,6 +798,19 @@ export default function AdminWorkspaceClient() {
                 setEditPostIdFromBuilder(postId);
                 setSection('posts');
               }}
+            />
+          )}
+
+          {section === 'banners' && (
+            <WpAdminBannersManager
+              banners={banners}
+              onBannersPublished={(next) => setBanners(next)}
+              blocks={layoutBlocks}
+              lead={leadEval}
+              benchmarks={benchmarks}
+              siteConfig={siteConfig}
+              posts={posts}
+              navbarConfig={navbarConfig}
             />
           )}
 
