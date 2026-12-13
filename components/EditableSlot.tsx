@@ -54,10 +54,20 @@ export default function EditableSlot({
   const slot = map[pageKey]?.[slotKey];
   const displayText = slot?.text ?? defaultText;
   const displayColor = slot?.color ?? defaultColor;
+  const isHeading = as === 'h1' || as === 'h2' || as === 'h3';
+  const sizeMap: Record<'sm' | 'md' | 'lg' | 'xl', string | undefined> =
+    isHeading
+      ? { sm: '1.25rem', md: undefined, lg: '2.15rem', xl: '2.75rem' }
+      : { sm: '0.82rem', md: undefined, lg: '1.12rem', xl: '1.3rem' };
+  const resolvedFontSize = slot?.size ? sizeMap[slot.size] : undefined;
 
-  const style: CSSProperties | undefined = displayColor
-    ? { color: displayColor }
-    : undefined;
+  const style: CSSProperties | undefined =
+    displayColor || resolvedFontSize
+      ? {
+          ...(displayColor ? { color: displayColor } : {}),
+          ...(resolvedFontSize ? { fontSize: resolvedFontSize } : {}),
+        }
+      : undefined;
 
   const previewClasses = isPreview
     ? `cursor-pointer rounded-[3px] transition-all hover:bg-sky-soft/70 hover:outline hover:outline-1 hover:outline-dashed hover:outline-sky-jersey ${

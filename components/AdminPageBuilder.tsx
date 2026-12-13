@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import DynamicHomepageRenderer from '@/components/DynamicHomepageRenderer';
 import MaterialIcon from '@/components/MaterialIcon';
+import QuickElementModal from '@/components/QuickElementModal';
 import SecondaryPagePreview from '@/components/SecondaryPagePreview';
 import SiteHeader from '@/components/SiteHeader';
 import ViewportPreviewFrame, {
@@ -205,6 +206,7 @@ export default function AdminPageBuilder({
   );
   const [selectedElement, setSelectedElement] =
     useState<SelectedElement | null>(null);
+  const [quickModalOpen, setQuickModalOpen] = useState(false);
   const [panelView, setPanelView] = useState<PanelView>('overview');
   const [fullScreenPreview, setFullScreenPreview] = useState(false);
 
@@ -266,7 +268,7 @@ export default function AdminPageBuilder({
   function updatePageSlotLive(
     pageKey: string,
     slotKey: string,
-    patch: { text?: string; color?: string }
+    patch: { text?: string; color?: string; size?: 'sm' | 'md' | 'lg' | 'xl' }
   ) {
     setPageOverrides((prev) => {
       const next = updatePageSlot(prev, pageKey, slotKey, patch);
@@ -280,8 +282,10 @@ export default function AdminPageBuilder({
   function openElementInspector(el: SelectedElement) {
     setSelectedElement(el);
     setUploadError(null);
-    setFullScreenPreview(false);
-    setPanelView('element');
+    setQuickModalOpen(true);
+    if (!fullScreenPreview) {
+      setPanelView('element');
+    }
   }
 
   function openBlockEditor(id: string) {
@@ -1260,10 +1264,10 @@ export default function AdminPageBuilder({
         </div>
       )}
 
-      {/* Calm Progressive Left Panel + Clean Live Preview */}
+      {/* Calm Progressive Sticky Left Panel + Clean Live Preview */}
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
         {!fullScreenPreview && (
-          <aside className="w-full shrink-0 border border-stone-rule bg-white lg:w-[320px]">
+          <aside className="w-full shrink-0 border border-stone-rule bg-white lg:sticky lg:top-14 lg:max-h-[calc(100vh-72px)] lg:w-[320px] lg:overflow-y-auto">
             {/* Drill-Down Header when editing a specific Block, Element, or Navbar */}
             {panelView !== 'overview' ? (
               <div className="border-b border-stone-rule bg-limestone px-3.5 py-2.5">
@@ -1957,6 +1961,32 @@ export default function AdminPageBuilder({
           </ViewportPreviewFrame>
         </div>
       </div>
+
+      {/* Spacious Floating Quick-Edit Window Right In Front of You */}
+      <QuickElementModal
+        isOpen={quickModalOpen}
+        element={selectedElement}
+        posts={posts}
+        blocks={blocks}
+        pageOverrides={pageOverrides}
+        onClose={() => setQuickModalOpen(false)}
+        onUpdatePost={(postId, patch) =>
+          updatePostsLive((prev) =>
+            prev.map((p) => (p.id === postId ? { ...p, ...patch } : p))
+          )
+        }
+        onUpdateBlock={(blockId, patch, stylePatch) =>
+          updateBlock(blockId, (b) => ({
+            ...b,
+            ...patch,
+            styles: stylePatch ? { ...b.styles, ...stylePatch } : b.styles,
+          }))
+        }
+        onUpdatePageSlot={(pageKey, slotKey, patch) =>
+          updatePageSlotLive(pageKey, slotKey, patch)
+        }
+        onEditFullArticle={onEditFullArticle}
+      />
     </div>
   );
 }

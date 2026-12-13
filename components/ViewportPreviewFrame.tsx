@@ -55,27 +55,31 @@ export default function ViewportPreviewFrame({
     return () => observer.disconnect();
   }, [device, children]);
 
-  const available = Math.max(300, stageWidth - 32);
-  const scale = Math.min(1, available / targetWidth);
-  const scaledWidth = Math.round(targetWidth * scale);
+  const available = Math.max(300, stageWidth - 24);
+  const effectiveTargetWidth =
+    device === 'desktop'
+      ? Math.max(targetWidth, Math.min(1440, available))
+      : targetWidth;
+  const scale = Math.min(1, available / effectiveTargetWidth);
+  const scaledWidth = Math.round(effectiveTargetWidth * scale);
   const scaledHeight = Math.max(480, Math.round(contentHeight * scale));
   const zoomPercent = Math.round(scale * 100);
 
   return (
-    <div ref={stageRef} className="w-full overflow-x-hidden bg-[#E9F0F7] p-4">
+    <div ref={stageRef} className="w-full overflow-x-hidden bg-[#E9F0F7] p-3">
       {/* Device Readout Bar */}
-      <div className="mb-3 flex items-center justify-between font-mono text-[11px] text-ink-muted">
+      <div className="mb-2.5 flex items-center justify-between font-mono text-[11px] text-ink-muted">
         <div className="flex items-center gap-2">
           <span className="inline-flex h-2 w-2 rounded-full bg-sky-jersey" />
           <span className="font-semibold uppercase text-ink">{device}</span>
           <span>·</span>
-          <span>{targetWidth}px true device width</span>
+          <span>{effectiveTargetWidth}px viewport</span>
         </div>
         <span>{zoomPercent}% zoom</span>
       </div>
 
-      {/* Centered Scaled Device Frame */}
-      <div className="flex justify-center">
+      {/* Device Frame (Full Width on Desktop, Centered on Tablet & Mobile) */}
+      <div className={device === 'desktop' ? 'flex justify-start' : 'flex justify-center'}>
         <div
           style={{ width: `${scaledWidth}px` }}
           className={`overflow-hidden border bg-white shadow-lg transition-[width] duration-200 ${
@@ -135,7 +139,7 @@ export default function ViewportPreviewFrame({
             <div
               ref={contentRef}
               style={{
-                width: `${targetWidth}px`,
+                width: `${effectiveTargetWidth}px`,
                 transform: `scale(${scale})`,
                 transformOrigin: 'top left',
               }}

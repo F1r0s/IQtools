@@ -34,6 +34,8 @@ export interface EditorialPost {
   titleColor?: string;
   excerptColor?: string;
   authorColor?: string;
+  titleSize?: 'sm' | 'md' | 'lg' | 'xl';
+  excerptSize?: 'sm' | 'md' | 'lg' | 'xl';
   featured?: boolean;
   trending?: boolean;
   status: 'published' | 'draft';
@@ -732,6 +734,20 @@ export function sanitizePosts(input: unknown): EditorialPost[] | null {
         typeof raw.authorColor === 'string' &&
         /^#[0-9a-fA-F]{3,8}$/.test(raw.authorColor.trim())
           ? raw.authorColor.trim()
+          : undefined,
+      titleSize:
+        raw.titleSize === 'sm' ||
+        raw.titleSize === 'md' ||
+        raw.titleSize === 'lg' ||
+        raw.titleSize === 'xl'
+          ? raw.titleSize
+          : undefined,
+      excerptSize:
+        raw.excerptSize === 'sm' ||
+        raw.excerptSize === 'md' ||
+        raw.excerptSize === 'lg' ||
+        raw.excerptSize === 'xl'
+          ? raw.excerptSize
           : undefined,
       featured: Boolean(raw.featured),
       trending: Boolean(raw.trending),

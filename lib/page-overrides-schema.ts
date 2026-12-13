@@ -11,6 +11,7 @@ export type EditablePageKey =
 export interface PageSlotOverride {
   text?: string;
   color?: string;
+  size?: 'sm' | 'md' | 'lg' | 'xl';
   imageUrl?: string;
 }
 

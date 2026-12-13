@@ -296,6 +296,25 @@ export default function DynamicHomepageRenderer({
             ? post.authorColor || defaultColor
             : post.iconColor || defaultColor;
 
+    const sizeScale =
+      field === 'title'
+        ? post.titleSize
+        : field === 'excerpt'
+          ? post.excerptSize
+          : undefined;
+    const resolvedFontSize =
+      sizeScale === 'sm'
+        ? '0.86em'
+        : sizeScale === 'lg'
+          ? '1.16em'
+          : sizeScale === 'xl'
+            ? '1.32em'
+            : undefined;
+    const textStyle: CSSProperties = {
+      color: resolvedColor,
+      ...(resolvedFontSize ? { fontSize: resolvedFontSize } : {}),
+    };
+
     const elementKey = `post-text:${post.id}:${field}`;
     const isSelected = isPreview && selectedElementKey === elementKey;
 
@@ -337,7 +356,7 @@ export default function DynamicHomepageRenderer({
               });
             }
           }}
-          style={{ color: resolvedColor }}
+          style={textStyle}
           className={`inline-block cursor-pointer rounded-[3px] px-0.5 transition-all hover:bg-sky-soft/75 hover:outline hover:outline-1 hover:outline-dashed hover:outline-sky-jersey ${
             isSelected ? 'bg-sky-soft outline outline-2 outline-forest' : ''
           } ${className}`}
@@ -352,7 +371,7 @@ export default function DynamicHomepageRenderer({
         <Link
           {...renderLinkProps(getArticleHref(post))}
           className={`hover:underline hover:underline-offset-4 ${className}`}
-          style={{ color: resolvedColor }}
+          style={textStyle}
         >
           {value}
         </Link>
@@ -360,7 +379,7 @@ export default function DynamicHomepageRenderer({
     }
 
     return (
-      <span className={className} style={{ color: resolvedColor }}>
+      <span className={className} style={textStyle}>
         {value}
       </span>
     );
