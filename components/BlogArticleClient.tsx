@@ -19,6 +19,7 @@ import {
   DEFAULT_EDITORIAL_POSTS,
   LOCAL_POSTS_STORAGE_KEY,
   getArticleHref,
+  getCategoryHref,
   sanitizePosts,
   type EditorialPost,
 } from '@/lib/posts-schema';
@@ -27,6 +28,8 @@ interface BlogArticleClientProps {
   previewPost?: EditorialPost;
   allPostsOverride?: EditorialPost[];
   isPreview?: boolean;
+  slugOverride?: string;
+  initialPost?: EditorialPost;
 }
 
 interface ParsedSection {
@@ -223,7 +226,12 @@ function ArticleReaderView({
               Home
             </Link>
             <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-            <span className="font-medium text-forest">{post.category}</span>
+            <Link
+              {...linkGuard(getCategoryHref(post.category))}
+              className="font-medium text-forest hover:underline hover:underline-offset-4"
+            >
+              {post.category}
+            </Link>
             <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
             <span className="max-w-[240px] truncate text-ink-muted">
               {post.tag}
@@ -641,10 +649,45 @@ function RoutedBlogArticle() {
   return <ArticleReaderView post={post} allPosts={posts} />;
 }
 
+function StaticSeoBlogArticle({
+  slug,
+  initialPost,
+}: {
+  slug: string;
+  initialPost: EditorialPost;
+}) {
+  const [posts, setPosts] = useState<EditorialPost[]>(DEFAULT_EDITORIAL_POSTS);
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(LOCAL_POSTS_STORAGE_KEY);
+      if (raw) {
+        const parsed = sanitizePosts(JSON.parse(raw));
+        if (parsed && parsed.length > 0) {
+          setPosts(parsed);
+        }
+      }
+    } catch {
+      // Keep SSR initialPost cleanly
+    }
+  }, []);
+
+  const activePost = useMemo(() => {
+    return (
+      posts.find((p) => p.slug === slug || p.id === initialPost.id) ??
+      initialPost
+    );
+  }, [posts, slug, initialPost]);
+
+  return <ArticleReaderView post={activePost} allPosts={posts} />;
+}
+
 export default function BlogArticleClient({
   previewPost,
   allPostsOverride,
   isPreview = false,
+  slugOverride,
+  initialPost,
 }: BlogArticleClientProps = {}) {
   if (previewPost) {
     return (
@@ -653,6 +696,12 @@ export default function BlogArticleClient({
         allPosts={allPostsOverride ?? DEFAULT_EDITORIAL_POSTS}
         isPreview={isPreview}
       />
+    );
+  }
+
+  if (slugOverride && initialPost) {
+    return (
+      <StaticSeoBlogArticle slug={slugOverride} initialPost={initialPost} />
     );
   }
 

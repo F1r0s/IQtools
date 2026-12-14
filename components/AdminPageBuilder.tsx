@@ -1805,20 +1805,6 @@ export default function AdminPageBuilder({
                   </div>
                 </div>
 
-                <div className="space-y-1.5 border-t border-stone-rule pt-3">
-                  <label className="block text-[11px] font-bold text-ink">
-                    Right CTA Button Text
-                  </label>
-                  <input
-                    type="text"
-                    value={activeNavbar.ctaLabel}
-                    onChange={(e) =>
-                      updateNavbar((n) => ({ ...n, ctaLabel: e.target.value }))
-                    }
-                    className="w-full border border-stone-rule px-2.5 py-1.5 text-xs text-ink"
-                  />
-                </div>
-
                 <div className="space-y-2 border-t border-stone-rule pt-3">
                   <span className="block text-[11px] font-bold text-ink">
                     Navbar Sky-Blue Gradient Colors

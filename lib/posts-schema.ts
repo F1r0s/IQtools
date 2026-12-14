@@ -21,6 +21,9 @@ export interface EditorialPost {
   ctaLabel?: string;
   ctaUrl?: string;
   faqs?: ArticleFaqItem[];
+  seoTitle?: string;
+  metaDescription?: string;
+  focusKeyword?: string;
   category: PostCategory;
   tag: string;
   author: string;
@@ -61,10 +64,80 @@ export function slugifyTitle(input: string): string {
   return cleaned || `article-${Math.random().toString(36).slice(2, 7)}`;
 }
 
+export interface CategoryHubMeta {
+  slug: string;
+  category: PostCategory;
+  title: string;
+  description: string;
+  icon: string;
+}
+
+export const CATEGORY_HUBS: CategoryHubMeta[] = [
+  {
+    slug: 'ai-automation',
+    category: 'AI & Automation',
+    title: 'AI & Workflow Automation Guides (2027)',
+    description:
+      'Independent 2027 pricing audits, self-hosted n8n blueprints, and Make vs. Zapier workflow benchmarks for AI builders.',
+    icon: 'smart_toy',
+  },
+  {
+    slug: 'best-hosting-2027',
+    category: 'Best Hosting in 2027',
+    title: 'Best Web Hosting in 2027 — Speed & Renewal Audits',
+    description:
+      'Real global TTFB measurements, Core Web Vitals load tests, and honest renewal math across Cloudways, Hostinger, Kinsta, and VPS hosts.',
+    icon: 'dns',
+  },
+  {
+    slug: 'make-money-cpa',
+    category: 'Make Money & CPA Networks',
+    title: 'Make Money Online & Best CPA Networks (2027)',
+    description:
+      'Verified weekly CPA payout audits, OGAds & MaxBounty approval guides, and recurring SaaS affiliate monetization playbooks.',
+    icon: 'payments',
+  },
+  {
+    slug: 'guides',
+    category: 'Guides & How-Tos',
+    title: '2027 SEO, GEO & Publisher Growth Guides',
+    description:
+      'Actionable playbooks for ranking comparison sites in Google Search and AI Overviews while maximizing affiliate and AdSense RPM.',
+    icon: 'auto_awesome',
+  },
+];
+
+export function getCategoryHubBySlug(slug: string): CategoryHubMeta | undefined {
+  return CATEGORY_HUBS.find((item) => item.slug === slug);
+}
+
+export function getCategoryHref(category: string): string {
+  const lower = category.toLowerCase();
+  if (lower.includes('ai') || lower.includes('automation')) {
+    return '/category/ai-automation';
+  }
+  if (lower.includes('host')) {
+    return '/category/best-hosting-2027';
+  }
+  if (lower.includes('money') || lower.includes('cpa')) {
+    return '/category/make-money-cpa';
+  }
+  if (lower.includes('guide') || lower.includes('how')) {
+    return '/category/guides';
+  }
+  return '/category/ai-automation';
+}
+
 export function getArticleHref(
   post: Pick<EditorialPost, 'id' | 'slug'>
 ): string {
   const slug = post.slug?.trim() || post.id;
+  const isStaticallyBuilt = DEFAULT_EDITORIAL_POSTS.some(
+    (p) => p.slug === slug
+  );
+  if (isStaticallyBuilt) {
+    return `/blog/${encodeURIComponent(slug)}`;
+  }
   return `/article?slug=${encodeURIComponent(slug)}`;
 }
 
@@ -681,6 +754,20 @@ export function sanitizePosts(input: unknown): EditorialPost[] | null {
           ? raw.ctaUrl.trim().slice(0, 300)
           : fallback?.ctaUrl,
       faqs,
+      seoTitle:
+        typeof raw.seoTitle === 'string' && raw.seoTitle.trim().length > 0
+          ? raw.seoTitle.trim().slice(0, 90)
+          : fallback?.seoTitle,
+      metaDescription:
+        typeof raw.metaDescription === 'string' &&
+        raw.metaDescription.trim().length > 0
+          ? raw.metaDescription.trim().slice(0, 180)
+          : fallback?.metaDescription,
+      focusKeyword:
+        typeof raw.focusKeyword === 'string' &&
+        raw.focusKeyword.trim().length > 0
+          ? raw.focusKeyword.trim().slice(0, 80)
+          : fallback?.focusKeyword,
       category,
       tag:
         typeof raw.tag === 'string' && raw.tag.trim().length > 0

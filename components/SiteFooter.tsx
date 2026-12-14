@@ -28,7 +28,7 @@ export default function SiteFooter() {
             <ul className="space-y-2 text-sm text-ink-muted">
               <li>
                 <Link
-                  href="/#ai-automation"
+                  href="/category/ai-automation"
                   className="transition-colors duration-150 hover:text-forest hover:underline hover:underline-offset-4"
                 >
                   AI & Automation
@@ -36,7 +36,7 @@ export default function SiteFooter() {
               </li>
               <li>
                 <Link
-                  href="/#hosting"
+                  href="/category/best-hosting-2027"
                   className="transition-colors duration-150 hover:text-forest hover:underline hover:underline-offset-4"
                 >
                   Best Hosting 2027
@@ -44,7 +44,7 @@ export default function SiteFooter() {
               </li>
               <li>
                 <Link
-                  href="/#make-money"
+                  href="/category/make-money-cpa"
                   className="transition-colors duration-150 hover:text-forest hover:underline hover:underline-offset-4"
                 >
                   Make Money & CPA

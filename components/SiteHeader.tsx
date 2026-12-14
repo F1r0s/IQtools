@@ -6,8 +6,6 @@ import { usePathname } from 'next/navigation';
 import { Menu, Pencil, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Vaso } from 'vaso';
-import EditorialBriefModal from '@/components/EditorialBriefModal';
-import MaterialIcon from '@/components/MaterialIcon';
 import {
   DEFAULT_NAVBAR_CONFIG,
   NAVBAR_UPDATED_EVENT,
@@ -33,7 +31,6 @@ export default function SiteHeader({
   const pathname = usePathname();
   const [mounted, setMounted] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [briefOpen, setBriefOpen] = useState(false);
   const [storedConfig, setStoredConfig] = useState<NavbarConfig>(
     DEFAULT_NAVBAR_CONFIG
   );
@@ -170,56 +167,8 @@ export default function SiteHeader({
         })}
       </nav>
 
-      {/* Right Zone: Seamless Liquid Glass CTA Pill + Mobile Menu Trigger */}
-      <div className="flex shrink-0 items-center gap-2">
-        {mounted && !isPreview ? (
-          <Vaso
-            pressable
-            ripple
-            light="pointer"
-            radius={999}
-            depth={1.45}
-            blur={1.15}
-            dispersion={0.55}
-            specular={0.85}
-            className="inline-flex shrink-0"
-            style={{ borderRadius: 999 }}
-          >
-            <button
-              type="button"
-              onClick={() => setBriefOpen(true)}
-              className="group inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-semibold text-white drop-shadow-[0_1px_2px_rgba(15,23,42,0.22)] transition-colors duration-200 hover:bg-white/22 @sm:px-5 @sm:py-2 @sm:text-sm"
-            >
-              <MaterialIcon
-                name={config.ctaIcon || 'auto_awesome'}
-                size={15}
-                className="text-white"
-              />
-              <span className="hover-underline-white">{config.ctaLabel}</span>
-            </button>
-          </Vaso>
-        ) : (
-          <button
-            type="button"
-            onClick={(e) => {
-              if (isPreview) {
-                e.stopPropagation();
-                onEditNavbar?.();
-              } else {
-                setBriefOpen(true);
-              }
-            }}
-            className="inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-white/45 bg-white/20 px-3.5 py-1.5 text-xs font-semibold text-white shadow-[inset_0_1px_1px_rgba(255,255,255,0.45)] backdrop-blur-md @sm:px-5 @sm:py-2 @sm:text-sm"
-          >
-            <MaterialIcon
-              name={config.ctaIcon || 'auto_awesome'}
-              size={15}
-              className="text-white"
-            />
-            <span className="hover-underline-white">{config.ctaLabel}</span>
-          </button>
-        )}
-
+      {/* Mobile Menu Trigger Only (Clean Uncluttered Desktop Right Side) */}
+      <div className="flex shrink-0 items-center @md:hidden">
         <button
           type="button"
           onClick={(e) => {
@@ -345,12 +294,6 @@ export default function SiteHeader({
         </AnimatePresence>
       </header>
 
-      {!isPreview && (
-        <EditorialBriefModal
-          isOpen={briefOpen}
-          onClose={() => setBriefOpen(false)}
-        />
-      )}
-    </>
+      </>
   );
 }

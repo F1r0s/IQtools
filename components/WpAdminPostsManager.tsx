@@ -23,6 +23,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
+import ArticleSeoAssistant from '@/components/ArticleSeoAssistant';
 import BlogArticleClient from '@/components/BlogArticleClient';
 import MaterialIcon from '@/components/MaterialIcon';
 import ViewportPreviewFrame, {
@@ -200,6 +201,9 @@ export default function WpAdminPostsManager({
       verdict: livePreviewPost.verdict?.trim() || undefined,
       ctaLabel: livePreviewPost.ctaLabel?.trim() || undefined,
       ctaUrl: livePreviewPost.ctaUrl?.trim() || undefined,
+      seoTitle: livePreviewPost.seoTitle?.trim() || undefined,
+      metaDescription: livePreviewPost.metaDescription?.trim() || undefined,
+      focusKeyword: livePreviewPost.focusKeyword?.trim() || undefined,
       tag:
         livePreviewPost.tag.trim().toUpperCase() ||
         livePreviewPost.category.toUpperCase(),
@@ -616,6 +620,14 @@ export default function WpAdminPostsManager({
                   </div>
                 </div>
               </div>
+
+              {/* Google Top-3 SEO & Live Search Snippet Preview */}
+              <ArticleSeoAssistant
+                post={livePreviewPost}
+                onChange={(patch) =>
+                  setEditingPost((prev) => (prev ? { ...prev, ...patch } : prev))
+                }
+              />
 
               {/* Collapsible Optional Section: Pros, Cons, FAQs, Slug & Flags */}
               <div className="border-t border-stone-rule pt-3">

@@ -25,6 +25,7 @@ import {
   LOCAL_POSTS_STORAGE_KEY,
   filterPostsByCategory,
   getArticleHref,
+  getCategoryHref,
   sanitizePosts,
   type EditorialPost,
 } from '@/lib/posts-schema';
@@ -796,7 +797,11 @@ export default function DynamicHomepageRenderer({
 
     return (
       <>
-        {renderSectionDivider(block, 'SEE MORE', '/evaluations')}
+        {renderSectionDivider(
+          block,
+          'SEE MORE',
+          getCategoryHref(block.category)
+        )}
 
         <div className="mb-7 grid grid-cols-1 gap-6 @lg:grid-cols-12">
           <article className="group @lg:col-span-8">
@@ -997,7 +1002,11 @@ export default function DynamicHomepageRenderer({
 
     return (
       <>
-        {renderSectionDivider(block, 'SEE MORE', '/evaluations')}
+        {renderSectionDivider(
+          block,
+          'SEE MORE',
+          getCategoryHref(block.category)
+        )}
         <div className="grid grid-cols-1 gap-7 @lg:grid-cols-12">
           <article className="group @lg:col-span-7">
             {renderEditablePhoto(leadStory, 'aspect-[16/10] w-full')}
@@ -1088,7 +1097,11 @@ export default function DynamicHomepageRenderer({
 
     return (
       <>
-        {renderSectionDivider(block, 'SEE MORE', '/evaluations')}
+        {renderSectionDivider(
+          block,
+          'SEE MORE',
+          getCategoryHref(block.category)
+        )}
         <div className="grid grid-cols-1 gap-6 @md:grid-cols-3">
           {cards.map((card) => (
             <article

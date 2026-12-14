@@ -1,0 +1,23 @@
+# IQTools
+
+> Independent 2027 reviews, pricing audits, and monetization guides for AI automation, web hosting, and CPA networks.
+
+IQTools publishes hands-on 2027 evaluations covering AI workflow platforms (n8n, Make, Zapier), web hosting speed and renewal audits (Cloudways, Hostinger, Kinsta, Cloudflare, Vercel), and CPA / recurring affiliate monetization networks (MaxBounty, OGAds, MyLead, CPAlead, PartnerStack).
+
+## Topic Hubs
+- [AI & Automation (2027)](/category/ai-automation): Workflow orchestration pricing audits, self-hosted n8n guides, and AI agent stacks.
+- [Best Web Hosting in 2027](/category/best-hosting-2027): Real TTFB speed tests, Core Web Vitals audits, and renewal pricing breakdowns.
+- [Make Money & CPA Networks (2027)](/category/make-money-cpa): Weekly CPA payout audits, approval walkthroughs, and recurring SaaS affiliate guides.
+- [2027 SEO & Publisher Guides](/category/guides): Playbooks for ranking comparison content in Google Search and AI Overviews.
+
+## Featured 2027 Guides
+- [Workflow Orchestration in 2027: Make vs. n8n vs. Zapier](/blog/workflow-orchestration-2027-make-vs-n8n-vs-zapier)
+- [Best Web Hosting in 2027: Cloudways vs. Kinsta vs. Hostinger](/blog/best-web-hosting-2027-cloudways-vs-kinsta-vs-hostinger)
+- [Top 7 CPA Networks Paying Weekly in 2027](/blog/top-7-cpa-networks-paying-weekly-2027)
+- [Self-Hosting n8n on a $6 VPS: Complete 2027 Production Stack](/blog/self-hosting-n8n-on-6-dollar-vps-2027)
+- [Recurring SaaS Affiliate Programs Paying 30%–60% Lifetime in 2027](/blog/recurring-saas-affiliate-programs-2027)
+
+## Editorial Standards
+- [Testing Methodology](/methodology): How IQTools verifies pricing, latency, and payouts on live accounts.
+- [Affiliate & Ad Disclosure](/disclosure): FTC-compliant commercial disclosure (`rel="sponsored"`).
+- [About IQTools](/about): Publisher identity and editorial independence charter.
