@@ -60,9 +60,7 @@ type PreviewPageKey = Exclude<BannerPageTarget, 'all'>;
 const PREVIEW_PAGES: { key: PreviewPageKey; label: string }[] = [
   { key: 'home', label: 'Homepage (/)' },
   { key: 'article', label: 'Blog Article (/article)' },
-  { key: 'benchmarks', label: 'Benchmarks (/benchmarks)' },
   { key: 'evaluations', label: 'Evaluations (/evaluations)' },
-  { key: 'methodology', label: 'Methodology (/methodology)' },
   { key: 'about', label: 'About (/about)' },
   { key: 'disclosure', label: 'Disclosure (/disclosure)' },
   { key: 'privacy', label: 'Privacy (/privacy)' },

@@ -10,10 +10,9 @@ const baseUrl =
 export default function sitemap(): MetadataRoute.Sitemap {
   const lastModified = new Date('2026-12-11');
   const routes = [
-    '/',
-    '/evaluations/',
-    '/benchmarks/',
-    '/methodology/',
+      '',
+      '/evaluations',
+      '/methodology',
     '/about/',
     '/disclosure/',
     '/privacy/',

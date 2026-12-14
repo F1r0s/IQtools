@@ -483,7 +483,7 @@ export default function DynamicHomepageRenderer({
   const renderSectionDivider = (
     block: HomepageBlock,
     ctaLabel = 'SEE MORE',
-    ctaHref = '/benchmarks',
+    ctaHref = '/evaluations',
     field: 'title' | 'subtitle' = 'title',
     fallbackLabel?: string
   ) => {
@@ -689,7 +689,7 @@ export default function DynamicHomepageRenderer({
           {renderSectionDivider(
             { ...block, icon: 'schedule' },
             'SEE MORE',
-            '/benchmarks',
+            '/evaluations',
             'subtitle',
             'Latest'
           )}
@@ -743,7 +743,7 @@ export default function DynamicHomepageRenderer({
 
     return (
       <>
-        {renderSectionDivider(block, '', '/benchmarks')}
+        {renderSectionDivider(block, '', '/evaluations')}
         <div className="grid grid-cols-1 gap-5 @sm:grid-cols-2 @md:grid-cols-3 @lg:grid-cols-5">
           {items.map((item) => (
             <article key={item.id} className="group flex flex-col">
@@ -997,7 +997,7 @@ export default function DynamicHomepageRenderer({
 
     return (
       <>
-        {renderSectionDivider(block, 'SEE MORE', '/benchmarks')}
+        {renderSectionDivider(block, 'SEE MORE', '/evaluations')}
         <div className="grid grid-cols-1 gap-7 @lg:grid-cols-12">
           <article className="group @lg:col-span-7">
             {renderEditablePhoto(leadStory, 'aspect-[16/10] w-full')}
@@ -1088,7 +1088,7 @@ export default function DynamicHomepageRenderer({
 
     return (
       <>
-        {renderSectionDivider(block, 'SEE MORE', '/benchmarks')}
+        {renderSectionDivider(block, 'SEE MORE', '/evaluations')}
         <div className="grid grid-cols-1 gap-6 @md:grid-cols-3">
           {cards.map((card) => (
             <article

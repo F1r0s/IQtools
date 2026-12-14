@@ -148,8 +148,8 @@ export const DEFAULT_EDITORIAL_POSTS: EditorialPost[] = [
       'Self-hosted n8n requires basic Docker & Postgres maintenance',
       'Zapier multi-step task counts escalate quickly on iterative LLM loops',
     ],
-    ctaLabel: 'Inspect Full 2027 Automation Ledger',
-    ctaUrl: '/benchmarks',
+    ctaLabel: 'Read Full 2027 Evaluation',
+    ctaUrl: '/evaluations',
     faqs: [
       {
         question: 'Which automation tool is cheapest for AI agents in 2027?',
@@ -197,8 +197,8 @@ export const DEFAULT_EDITORIAL_POSTS: EditorialPost[] = [
       'Kinsta starts higher for brand-new low-traffic blogs',
       'Hostinger lowest pricing requires multi-year upfront commitment',
     ],
-    ctaLabel: 'Compare 2027 Hosting Benchmarks',
-    ctaUrl: '/benchmarks',
+    ctaLabel: 'Read 2027 Testing Methodology',
+    ctaUrl: '/methodology',
     faqs: [
       {
         question: 'What is the best hosting for a new blog in 2027?',
@@ -241,8 +241,8 @@ export const DEFAULT_EDITORIAL_POSTS: EditorialPost[] = [
       'Tier-1 networks require a quick phone or chat screening call',
       'Strict traffic compliance rules—never send unapproved incentivized clicks',
     ],
-    ctaLabel: 'Explore 2027 CPA Payout Ledger',
-    ctaUrl: '/benchmarks',
+    ctaLabel: 'Read Full 2027 Guide',
+    ctaUrl: '/evaluations',
     faqs: [
       {
         question: 'Which CPA network approves beginners fastest in 2027?',
@@ -556,7 +556,7 @@ export function createEmptyPost(
     pros: ['Verified 2027 pricing & real testing', 'Clear setup walkthrough'],
     cons: ['Requires consistent execution'],
     ctaLabel: 'Visit Official Partner',
-    ctaUrl: '/benchmarks',
+    ctaUrl: '/evaluations',
     faqs: [
       {
         question: 'Is this updated for 2027?',

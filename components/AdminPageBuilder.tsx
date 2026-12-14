@@ -33,7 +33,6 @@ import {
 } from 'lucide-react';
 import DynamicHomepageRenderer from '@/components/DynamicHomepageRenderer';
 import MaterialIcon from '@/components/MaterialIcon';
-import QuickElementModal from '@/components/QuickElementModal';
 import SecondaryPagePreview from '@/components/SecondaryPagePreview';
 import SiteHeader from '@/components/SiteHeader';
 import ViewportPreviewFrame, {
@@ -206,7 +205,6 @@ export default function AdminPageBuilder({
   );
   const [selectedElement, setSelectedElement] =
     useState<SelectedElement | null>(null);
-  const [quickModalOpen, setQuickModalOpen] = useState(false);
   const [panelView, setPanelView] = useState<PanelView>('overview');
   const [fullScreenPreview, setFullScreenPreview] = useState(false);
 
@@ -282,10 +280,8 @@ export default function AdminPageBuilder({
   function openElementInspector(el: SelectedElement) {
     setSelectedElement(el);
     setUploadError(null);
-    setQuickModalOpen(true);
-    if (!fullScreenPreview) {
-      setPanelView('element');
-    }
+    setFullScreenPreview(false);
+    setPanelView('element');
   }
 
   function openBlockEditor(id: string) {
@@ -575,12 +571,62 @@ export default function AdminPageBuilder({
                       : p
                   )
                 );
-              }}
-              className="w-full resize-y border border-stone-rule bg-white px-3 py-2 text-xs text-ink"
-            />
-          </div>
+                                }}
+                                className="w-full resize-y border border-stone-rule bg-white px-3 py-2 text-xs text-ink"
+                              />
+                            </div>
 
-          <div className="space-y-2 border-t border-stone-rule pt-3">
+                            {(selectedElement.field === 'title' ||
+                              selectedElement.field === 'excerpt') && (
+                              <div className="space-y-1.5 border-t border-stone-rule pt-3">
+                                <span className="block text-[11px] font-bold text-ink">
+                                  Text Size
+                                </span>
+                                <div className="grid grid-cols-4 border border-stone-rule">
+                                  {(
+                                    [
+                                      { id: 'sm', label: 'Small' },
+                                      { id: 'md', label: 'Normal' },
+                                      { id: 'lg', label: 'Large' },
+                                      { id: 'xl', label: 'XL' },
+                                    ] as const
+                                  ).map((opt) => {
+                                    const sizeField =
+                                      selectedElement.field === 'title'
+                                        ? 'titleSize'
+                                        : 'excerptSize';
+                                    const activeSize =
+                                      (selectedElement.field === 'title'
+                                        ? post.titleSize
+                                        : post.excerptSize) ?? 'md';
+                                    return (
+                                      <button
+                                        key={opt.id}
+                                        type="button"
+                                        onClick={() =>
+                                          updatePostsLive((prev) =>
+                                            prev.map((p) =>
+                                              p.id === post.id
+                                                ? { ...p, [sizeField]: opt.id }
+                                                : p
+                                            )
+                                          )
+                                        }
+                                        className={`py-1.5 text-[11px] font-semibold ${
+                                          activeSize === opt.id
+                                            ? 'bg-forest text-white'
+                                            : 'bg-white text-ink-muted hover:text-ink'
+                                        }`}
+                                      >
+                                        {opt.label}
+                                      </button>
+                                    );
+                                  })}
+                                </div>
+                              </div>
+                            )}
+
+                            <div className="space-y-2 border-t border-stone-rule pt-3">
             <label className="block text-[11px] font-bold text-ink">
               Text Color
             </label>
@@ -807,16 +853,54 @@ export default function AdminPageBuilder({
               value={currentText}
               onChange={(e) =>
                 updatePageSlotLive(
-                  selectedElement.pageKey,
-                  selectedElement.slotKey,
-                  { text: e.target.value }
-                )
-              }
-              className="w-full resize-y border border-stone-rule bg-white px-3 py-2 text-xs text-ink"
-            />
-          </div>
+                                    selectedElement.pageKey,
+                                    selectedElement.slotKey,
+                                    { text: e.target.value }
+                                  )
+                                }
+                                className="w-full resize-y border border-stone-rule bg-white px-3 py-2 text-xs text-ink"
+                              />
+                            </div>
 
-          <div className="space-y-2 border-t border-stone-rule pt-3">
+                            <div className="space-y-1.5 border-t border-stone-rule pt-3">
+                              <span className="block text-[11px] font-bold text-ink">
+                                Text Size
+                              </span>
+                              <div className="grid grid-cols-4 border border-stone-rule">
+                                {(
+                                  [
+                                    { id: 'sm', label: 'Small' },
+                                    { id: 'md', label: 'Normal' },
+                                    { id: 'lg', label: 'Large' },
+                                    { id: 'xl', label: 'XL' },
+                                  ] as const
+                                ).map((opt) => {
+                                  const activeSize = slot?.size ?? 'md';
+                                  return (
+                                    <button
+                                      key={opt.id}
+                                      type="button"
+                                      onClick={() =>
+                                        updatePageSlotLive(
+                                          selectedElement.pageKey,
+                                          selectedElement.slotKey,
+                                          { size: opt.id }
+                                        )
+                                      }
+                                      className={`py-1.5 text-[11px] font-semibold ${
+                                        activeSize === opt.id
+                                          ? 'bg-forest text-white'
+                                          : 'bg-white text-ink-muted hover:text-ink'
+                                      }`}
+                                    >
+                                      {opt.label}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            </div>
+
+                            <div className="space-y-2 border-t border-stone-rule pt-3">
             <label className="block text-[11px] font-bold text-ink">
               Text Color
             </label>
@@ -1961,32 +2045,6 @@ export default function AdminPageBuilder({
           </ViewportPreviewFrame>
         </div>
       </div>
-
-      {/* Spacious Floating Quick-Edit Window Right In Front of You */}
-      <QuickElementModal
-        isOpen={quickModalOpen}
-        element={selectedElement}
-        posts={posts}
-        blocks={blocks}
-        pageOverrides={pageOverrides}
-        onClose={() => setQuickModalOpen(false)}
-        onUpdatePost={(postId, patch) =>
-          updatePostsLive((prev) =>
-            prev.map((p) => (p.id === postId ? { ...p, ...patch } : p))
-          )
-        }
-        onUpdateBlock={(blockId, patch, stylePatch) =>
-          updateBlock(blockId, (b) => ({
-            ...b,
-            ...patch,
-            styles: stylePatch ? { ...b.styles, ...stylePatch } : b.styles,
-          }))
-        }
-        onUpdatePageSlot={(pageKey, slotKey, patch) =>
-          updatePageSlotLive(pageKey, slotKey, patch)
-        }
-        onEditFullArticle={onEditFullArticle}
-      />
     </div>
   );
 }

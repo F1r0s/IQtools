@@ -35,18 +35,13 @@ function getPageDefaults(
   lead: EditorialEvaluation,
   benchmarks: BenchmarkRow[]
 ): PageContentDefaults {
+  void benchmarks;
   switch (pageKey) {
     case 'evaluations':
       return {
         heading: lead.title,
         subtitle: lead.subtitle,
         body: lead.bodyParagraphs[0] || lead.deck,
-      };
-    case 'benchmarks':
-      return {
-        heading: 'Commercial Benchmark Ledger',
-        subtitle: `Verified monthly pricing and unit execution rates across ${benchmarks.length} audited 2027 platforms.`,
-        body: 'Click any heading or description above to customize the Benchmarks page copy.',
       };
     case 'methodology':
       return {
@@ -76,7 +71,7 @@ function getPageDefaults(
           'How IQTools handles correspondence records, analytics telemetry, and third-party advertising cookies.',
         body: 'IQTools minimizes personal data collection and does not sell or broker reader contact lists.',
       };
-    case 'contact':
+    default:
       return {
         heading: 'Contact & Editorial Corrections',
         subtitle:
@@ -199,11 +194,6 @@ export default function SecondaryPagePreview({
         </div>
       </div>
 
-      {pageKey === 'benchmarks' && (
-        <div className="border border-stone-rule bg-limestone/40 p-4 text-xs text-ink-muted">
-          Showing {benchmarks.length} benchmark rows in live ledger preview.
-        </div>
-      )}
-    </div>
+      </div>
   );
 }

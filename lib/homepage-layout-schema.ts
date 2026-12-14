@@ -110,13 +110,6 @@ export const LAYOUT_PRESETS: {
       'Clean 3-column horizontal grid of equal-sized cards with images, tags, and excerpts.',
   },
   {
-    id: 'benchmark-matrix',
-    name: 'Live Benchmark Data Matrix',
-    badge: '3×2 Matrix',
-    description:
-      'Minimalist bordered cards displaying verified 2027 pricing, hosting speed, and CPA payouts.',
-  },
-  {
     id: 'newsletter-banner',
     name: 'Newsletter Dispatch Strip',
     badge: 'Sky Banner',
@@ -329,25 +322,6 @@ export const DEFAULT_HOMEPAGE_BLOCKS: HomepageBlock[] = [
     },
   },
   {
-    id: 'block-benchmarks',
-    layout: 'benchmark-matrix',
-    title: '2027 Live Benchmark & Payout Snapshot',
-    subtitle: 'Verified pricing, hosting costs, and CPA network thresholds.',
-    category: 'All',
-    icon: 'table_chart',
-    alignment: 'split',
-    spacing: 'standard',
-    visible: true,
-    anchor: 'benchmarks-snapshot',
-    styles: {
-      headerBg: 'transparent',
-      containerBg: '#F7FBFE',
-      titleColor: '#0F172A',
-      bodyColor: '#475569',
-      accentColor: '#1D5F8A',
-    },
-  },
-  {
     id: 'block-newsletter',
     layout: 'newsletter-banner',
     title: 'Get the 2027 IQTools Brief every week',
@@ -532,6 +506,9 @@ export function sanitizeHomepageBlocks(input: unknown): HomepageBlock[] | null {
 
     const rawLayoutStr = typeof raw.layout === 'string' ? raw.layout : '';
     const mappedLayout = LEGACY_LAYOUT_MAP[rawLayoutStr] ?? rawLayoutStr;
+    if (mappedLayout === 'benchmark-matrix' || raw.id === 'block-benchmarks') {
+      continue;
+    }
     const layout = VALID_LAYOUTS.has(mappedLayout as BlockLayoutTemplate)
       ? (mappedLayout as BlockLayoutTemplate)
       : 'category-spotlight';
@@ -610,5 +587,5 @@ export function sanitizeHomepageBlocks(input: unknown): HomepageBlock[] | null {
     });
   }
 
-  return sanitized;
+  return sanitized.length > 0 ? sanitized : null;
 }

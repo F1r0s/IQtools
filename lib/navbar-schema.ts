@@ -73,7 +73,6 @@ export const DEFAULT_NAVBAR_CONFIG: NavbarConfig = {
   meshLight: '#A7D8F5',
   primaryLinks: [
     { id: 'nav-eval', label: 'Evaluations', href: '/evaluations' },
-    { id: 'nav-bench', label: 'Benchmarks', href: '/benchmarks' },
     { id: 'nav-method', label: 'Methodology', href: '/methodology' },
     { id: 'nav-about', label: 'About', href: '/about' },
   ],
@@ -207,7 +206,10 @@ export function sanitizeNavbarConfig(input: unknown): NavbarConfig | null {
     meshStart: isSafeHex(raw.meshStart, defaults.meshStart),
     meshMid: isSafeHex(raw.meshMid, defaults.meshMid),
     meshLight: isSafeHex(raw.meshLight, defaults.meshLight),
-    primaryLinks: primaryLinks.length > 0 ? primaryLinks : defaults.primaryLinks,
+    primaryLinks: (() => {
+      const filtered = primaryLinks.filter((l) => l.href !== '/benchmarks');
+      return filtered.length > 0 ? filtered : defaults.primaryLinks;
+    })(),
     topicLinks,
   };
 }

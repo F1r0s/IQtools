@@ -1,7 +1,6 @@
 export type EditablePageKey =
   | 'home'
   | 'evaluations'
-  | 'benchmarks'
   | 'methodology'
   | 'about'
   | 'disclosure'
@@ -27,7 +26,6 @@ export const EDITABLE_PAGES: {
 }[] = [
   { key: 'home', label: 'Homepage', path: '/' },
   { key: 'evaluations', label: 'Evaluations', path: '/evaluations' },
-  { key: 'benchmarks', label: 'Benchmarks', path: '/benchmarks' },
   { key: 'methodology', label: 'Methodology', path: '/methodology' },
   { key: 'about', label: 'About', path: '/about' },
   { key: 'disclosure', label: 'Disclosure', path: '/disclosure' },

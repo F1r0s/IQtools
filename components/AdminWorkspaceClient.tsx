@@ -58,7 +58,6 @@ type WpSection =
   | 'posts'
   | 'builder'
   | 'banners'
-  | 'benchmarks'
   | 'settings';
 
 const STATIC_ADMIN_KEY = 'iqtools_static_admin_v1';
@@ -101,7 +100,6 @@ const WP_SIDEBAR_ITEMS: { id: WpSection; label: string; icon: string }[] = [
   { id: 'posts', label: 'Posts', icon: 'article' },
   { id: 'builder', label: 'Page Builder', icon: 'dashboard_customize' },
   { id: 'banners', label: 'Banners & Ads', icon: 'campaign' },
-  { id: 'benchmarks', label: 'Benchmarks', icon: 'table_chart' },
   { id: 'settings', label: 'Settings', icon: 'settings' },
 ];
 
@@ -692,10 +690,10 @@ export default function AdminWorkspaceClient() {
                     action: () => setSection('builder'),
                   },
                   {
-                    label: '2027 Benchmarks',
-                    value: String(benchmarks.length),
-                    icon: 'table_chart',
-                    action: () => setSection('benchmarks'),
+                    label: 'Active Banners & Ads',
+                    value: String(banners.filter((b) => b.enabled).length),
+                    icon: 'campaign',
+                    action: () => setSection('banners'),
                   },
                   {
                     label: 'Active Edition',
@@ -814,7 +812,7 @@ export default function AdminWorkspaceClient() {
             />
           )}
 
-          {section === 'benchmarks' && (
+          {false && (
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
               <form
                 onSubmit={handleAddBenchmark}

@@ -60,14 +60,6 @@ export default function SiteFooter() {
               </li>
               <li>
                 <Link
-                  href="/benchmarks"
-                  className="transition-colors duration-150 hover:text-forest hover:underline hover:underline-offset-4"
-                >
-                  Commercial Benchmarks
-                </Link>
-              </li>
-              <li>
-                <Link
                   href="/methodology"
                   className="transition-colors duration-150 hover:text-forest hover:underline hover:underline-offset-4"
                 >

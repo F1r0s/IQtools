@@ -7,7 +7,6 @@ export type BannerPageTarget =
   | 'home'
   | 'article'
   | 'evaluations'
-  | 'benchmarks'
   | 'methodology'
   | 'about'
   | 'disclosure'
@@ -45,7 +44,6 @@ export const BANNER_PAGE_OPTIONS: { key: BannerPageTarget; label: string }[] = [
   { key: 'all', label: 'All Pages' },
   { key: 'home', label: 'Homepage (/)' },
   { key: 'article', label: 'Blog Articles (/article)' },
-  { key: 'benchmarks', label: 'Benchmarks (/benchmarks)' },
   { key: 'evaluations', label: 'Evaluations (/evaluations)' },
   { key: 'methodology', label: 'Methodology (/methodology)' },
   { key: 'about', label: 'About (/about)' },
@@ -116,7 +114,6 @@ export function resolvePageKeyFromPathname(
   const clean = pathname.replace(/^\//, '').split('/')[0].toLowerCase();
   if (clean === 'article') return 'article';
   if (clean === 'evaluations') return 'evaluations';
-  if (clean === 'benchmarks') return 'benchmarks';
   if (clean === 'methodology') return 'methodology';
   if (clean === 'about') return 'about';
   if (clean === 'disclosure') return 'disclosure';
@@ -156,7 +153,7 @@ export function createNewBanner(
     adsenseSlot: '1234567890',
     adsenseFormat: isRail ? 'vertical' : 'horizontal',
     imageUrl: '',
-    linkUrl: 'https://iqtools.com/benchmarks',
+    linkUrl: 'https://iqtools.com',
     altText: 'IQTools Recommended Partner',
     showAdLabel: true,
   };
