@@ -11,6 +11,7 @@ export type BlockLayoutTemplate =
   | 'trending-strip'
   | 'featured-series'
   | 'mission-split'
+  | 'deals-strip'
   | 'category-spotlight'
   | 'three-column-grid'
   | 'benchmark-matrix'
@@ -101,6 +102,13 @@ export const LAYOUT_PRESETS: {
     badge: '1 Big + 4 Rows',
     description:
       'Lifehacker-style big featured story on the left + 4 compact thumbnail-left stories on the right.',
+  },
+  {
+    id: 'deals-strip',
+    name: 'Deals & Top 2027 Offers',
+    badge: 'Deals Grid',
+    description:
+      'Lifehacker-style affiliate deals & CPA offers strip with discount/payout badges and sponsored CTA buttons.',
   },
   {
     id: 'three-column-grid',
@@ -259,6 +267,25 @@ export const DEFAULT_HOMEPAGE_BLOCKS: HomepageBlock[] = [
     styles: {
       headerBg: 'transparent',
       containerBg: '#FFFFFF',
+      titleColor: '#0F172A',
+      bodyColor: '#475569',
+      accentColor: '#3898EC',
+    },
+  },
+  {
+    id: 'block-deals',
+    layout: 'deals-strip',
+    title: 'Deals & Top 2027 Offers',
+    subtitle: 'Verified hosting promos, AI tool savings, and weekly-paying CPA networks.',
+    category: 'All',
+    icon: 'local_offer',
+    alignment: 'split',
+    spacing: 'standard',
+    visible: true,
+    anchor: 'deals',
+    styles: {
+      headerBg: 'transparent',
+      containerBg: '#F7FBFE',
       titleColor: '#0F172A',
       bodyColor: '#475569',
       accentColor: '#3898EC',
@@ -466,6 +493,7 @@ const VALID_LAYOUTS = new Set<BlockLayoutTemplate>([
   'trending-strip',
   'featured-series',
   'mission-split',
+  'deals-strip',
   'category-spotlight',
   'three-column-grid',
   'benchmark-matrix',

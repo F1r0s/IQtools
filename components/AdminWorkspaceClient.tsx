@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowUpRight,
@@ -10,6 +10,7 @@ import {
   LogOut,
   Plus,
   Trash2,
+  Upload,
 } from 'lucide-react';
 import AdminPageBuilder from '@/components/AdminPageBuilder';
 import MaterialIcon from '@/components/MaterialIcon';
@@ -31,11 +32,23 @@ import {
 } from '@/lib/homepage-layout-schema';
 import {
   loadStoredBanners,
+  sanitizeBanners,
+  saveStoredBanners,
   type BannerSlotConfig,
 } from '@/lib/banners-schema';
 import {
+  cloneDefaultDeals,
+  createNewDeal,
+  loadStoredDeals,
+  sanitizeDeals,
+  saveStoredDeals,
+  type DealOfferItem,
+} from '@/lib/deals-schema';
+import {
   cloneDefaultNavbarConfig,
   loadStoredNavbarConfig,
+  sanitizeNavbarConfig,
+  saveStoredNavbarConfig,
   type NavbarConfig,
 } from '@/lib/navbar-schema';
 import {
@@ -137,7 +150,9 @@ export default function AdminWorkspaceClient() {
   const [navbarConfig, setNavbarConfig] = useState<NavbarConfig>(() =>
     cloneDefaultNavbarConfig()
   );
+  const importBackupRef = useRef<HTMLInputElement | null>(null);
   const [banners, setBanners] = useState<BannerSlotConfig[]>([]);
+  const [deals, setDeals] = useState<DealOfferItem[]>(() => cloneDefaultDeals());
 
   // Benchmark quick-add form
   const [toolName, setToolName] = useState('');
@@ -193,6 +208,7 @@ export default function AdminWorkspaceClient() {
     setPosts(loadLocalPosts());
     setNavbarConfig(loadStoredNavbarConfig());
     setBanners(loadStoredBanners());
+    setDeals(loadStoredDeals());
 
     if (mode === 'static') {
       setLayoutBlocks(loadLocalBlocks());
@@ -427,6 +443,7 @@ export default function AdminWorkspaceClient() {
       siteConfig,
       navbarConfig,
       banners,
+      deals,
       blocks: layoutBlocks,
       posts,
       benchmarks,
@@ -441,6 +458,81 @@ export default function AdminWorkspaceClient() {
     link.click();
     URL.revokeObjectURL(url);
     setSettingsNotice('Downloaded iqtools-wp-backup.json.');
+  }
+
+  async function handleImportBackup(
+    event: React.ChangeEvent<HTMLInputElement>
+  ) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as {
+        siteConfig?: SiteConfigRecord;
+        navbarConfig?: unknown;
+        banners?: unknown;
+        deals?: unknown;
+        blocks?: unknown;
+        posts?: unknown;
+      };
+
+      if (parsed.siteConfig) {
+        setSiteConfig(parsed.siteConfig);
+      }
+      if (parsed.navbarConfig) {
+        const cleanNav = sanitizeNavbarConfig(parsed.navbarConfig);
+        if (cleanNav) {
+          setNavbarConfig(cleanNav);
+          saveStoredNavbarConfig(cleanNav);
+        }
+      }
+      if (parsed.banners) {
+        const cleanBanners = sanitizeBanners(parsed.banners);
+        setBanners(cleanBanners);
+        saveStoredBanners(cleanBanners);
+      }
+      if (parsed.deals) {
+        const cleanDeals = sanitizeDeals(parsed.deals);
+        if (cleanDeals) {
+          setDeals(cleanDeals);
+          saveStoredDeals(cleanDeals);
+        }
+      }
+      if (parsed.blocks) {
+        const cleanBlocks = sanitizeHomepageBlocks(parsed.blocks);
+        if (cleanBlocks) {
+          setLayoutBlocks(cleanBlocks);
+          window.localStorage.setItem(
+            LOCAL_LAYOUT_STORAGE_KEY,
+            JSON.stringify(cleanBlocks)
+          );
+        }
+      }
+      if (parsed.posts) {
+        const cleanPosts = sanitizePosts(parsed.posts);
+        if (cleanPosts) {
+          setPosts(cleanPosts);
+          window.localStorage.setItem(
+            LOCAL_POSTS_STORAGE_KEY,
+            JSON.stringify(cleanPosts)
+          );
+        }
+      }
+
+      setSettingsNotice('Backup restored! Posts, Deals, Navbar, Layout & Banners are live.');
+    } catch {
+      setSettingsNotice('Could not read that JSON backup file. Make sure it is a valid IQTools backup.');
+    } finally {
+      if (importBackupRef.current) importBackupRef.current.value = '';
+    }
+  }
+
+  function updateDealsLive(updater: (prev: DealOfferItem[]) => DealOfferItem[]) {
+    setDeals((prev) => {
+      const next = updater(prev);
+      saveStoredDeals(next);
+      return next;
+    });
   }
 
   if (authMode === 'loading') {
@@ -1042,8 +1134,150 @@ export default function AdminWorkspaceClient() {
                   className="inline-flex items-center gap-2 bg-sky-jersey-gradient px-4 py-2 text-xs font-semibold text-white hover:opacity-95"
                 >
                   <Download className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Export Full JSON Backup (Layout + Posts)</span>
+                  <span>Export Full JSON Backup</span>
                 </button>
+
+                <input
+                  ref={importBackupRef}
+                  type="file"
+                  accept="application/json,.json"
+                  onChange={handleImportBackup}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => importBackupRef.current?.click()}
+                  className="inline-flex items-center gap-2 border border-forest bg-white px-4 py-2 text-xs font-semibold text-forest hover:bg-sky-soft"
+                >
+                  <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Import JSON Backup</span>
+                </button>
+              </div>
+
+              {/* Lifehacker Deals & Top 2027 Offers Quick Manager */}
+              <div className="space-y-3 border-t border-stone-rule pt-5">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h3 className="text-sm font-bold text-ink">
+                      Deals &amp; Top 2027 Offers ({deals.length})
+                    </h3>
+                    <p className="text-[11px] text-ink-muted">
+                      Controls the cards inside your Lifehacker-style Deals homepage section.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateDealsLive((prev) => [...prev, createNewDeal()])
+                    }
+                    className="inline-flex items-center gap-1 border border-forest bg-forest px-3 py-1.5 text-xs font-semibold text-white hover:bg-forest-hover"
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    <span>Add Deal</span>
+                  </button>
+                </div>
+
+                <div className="space-y-2.5">
+                  {deals.map((deal) => (
+                    <div
+                      key={deal.id}
+                      className="space-y-2 border border-stone-rule bg-limestone/40 p-3"
+                    >
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="text"
+                          value={deal.title}
+                          onChange={(e) =>
+                            updateDealsLive((prev) =>
+                              prev.map((d) =>
+                                d.id === deal.id
+                                  ? { ...d, title: e.target.value }
+                                  : d
+                              )
+                            )
+                          }
+                          placeholder="Offer title"
+                          className="flex-1 border border-stone-rule bg-white px-2.5 py-1 text-xs font-bold text-ink"
+                        />
+                        <input
+                          type="text"
+                          value={deal.badge}
+                          onChange={(e) =>
+                            updateDealsLive((prev) =>
+                              prev.map((d) =>
+                                d.id === deal.id
+                                  ? { ...d, badge: e.target.value.toUpperCase() }
+                                  : d
+                              )
+                            )
+                          }
+                          placeholder="75% OFF"
+                          className="w-28 border border-stone-rule bg-white px-2 py-1 text-[11px] font-semibold text-forest"
+                        />
+                        <button
+                          type="button"
+                          aria-label="Delete deal"
+                          onClick={() =>
+                            updateDealsLive((prev) =>
+                              prev.filter((d) => d.id !== deal.id)
+                            )
+                          }
+                          className="flex h-7 w-7 shrink-0 items-center justify-center border border-stone-rule bg-white text-ink-muted hover:text-red-600"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                        <input
+                          type="text"
+                          value={deal.priceOrPayout}
+                          onChange={(e) =>
+                            updateDealsLive((prev) =>
+                              prev.map((d) =>
+                                d.id === deal.id
+                                  ? { ...d, priceOrPayout: e.target.value }
+                                  : d
+                              )
+                            )
+                          }
+                          placeholder="$7.99 / mo"
+                          className="border border-stone-rule bg-white px-2 py-1 font-mono text-xs text-ink"
+                        />
+                        <input
+                          type="text"
+                          value={deal.ctaLabel}
+                          onChange={(e) =>
+                            updateDealsLive((prev) =>
+                              prev.map((d) =>
+                                d.id === deal.id
+                                  ? { ...d, ctaLabel: e.target.value }
+                                  : d
+                              )
+                            )
+                          }
+                          placeholder="CTA Button Text"
+                          className="border border-stone-rule bg-white px-2 py-1 text-xs text-ink"
+                        />
+                        <input
+                          type="text"
+                          value={deal.href}
+                          onChange={(e) =>
+                            updateDealsLive((prev) =>
+                              prev.map((d) =>
+                                d.id === deal.id
+                                  ? { ...d, href: e.target.value }
+                                  : d
+                              )
+                            )
+                          }
+                          placeholder="https://... or /blog/..."
+                          className="border border-stone-rule bg-white px-2 py-1 font-mono text-[11px] text-ink"
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
               </div>
             </div>
           )}

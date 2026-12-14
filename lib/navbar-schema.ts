@@ -38,6 +38,7 @@ export interface NavbarConfig {
   pillOpacity: number;
   ctaLabel: string;
   ctaIcon: string;
+  showSearchButton: boolean;
   showTopicBar: boolean;
   rightTagline: string;
   meshStart: string;
@@ -121,6 +122,7 @@ export const DEFAULT_NAVBAR_CONFIG: NavbarConfig = {
   pillOpacity: 20,
   ctaLabel: '',
   ctaIcon: 'auto_awesome',
+  showSearchButton: true,
   showTopicBar: false,
   rightTagline: '',
   meshStart: '#3898EC',
@@ -266,6 +268,7 @@ export function sanitizeNavbarConfig(input: unknown): NavbarConfig | null {
     pillOpacity,
     ctaLabel: '',
     ctaIcon: isSafeIcon(raw.ctaIcon, defaults.ctaIcon),
+    showSearchButton: raw.showSearchButton !== false,
     showTopicBar: false,
     rightTagline: '',
     meshStart: isSafeHex(raw.meshStart, defaults.meshStart),

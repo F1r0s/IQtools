@@ -3,9 +3,10 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Menu, Pencil, X } from 'lucide-react';
+import { Menu, Pencil, Search, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { Vaso } from 'vaso';
+import GlobalSearchModal from '@/components/GlobalSearchModal';
 import MaterialIcon from '@/components/MaterialIcon';
 import {
   DEFAULT_NAVBAR_CONFIG,
@@ -33,9 +34,22 @@ export default function SiteHeader({
   const pathname = usePathname();
   const [mounted, setMounted] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [storedConfig, setStoredConfig] = useState<NavbarConfig>(
     DEFAULT_NAVBAR_CONFIG
   );
+
+  useEffect(() => {
+    if (isPreview) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [isPreview]);
 
   useEffect(() => {
     setMounted(true);
@@ -278,6 +292,53 @@ export default function SiteHeader({
       </div>
     ) : null;
 
+  const searchButtonInner = (
+    <button
+      type="button"
+      aria-label="Search IQTools guides"
+      title="Search (Ctrl+K)"
+      onClick={(e) => {
+        if (isPreview) {
+          e.stopPropagation();
+          onEditNavbar?.();
+        } else {
+          setSearchOpen(true);
+        }
+      }}
+      style={{
+        backgroundColor: navBubbleBg,
+        color: config.navTextColor,
+      }}
+      className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-opacity duration-150 hover:opacity-95"
+    >
+      <Search className="h-4 w-4" aria-hidden="true" />
+    </button>
+  );
+
+  const searchButtonBlock =
+    config.showSearchButton !== false ? (
+      mounted && !isPreview ? (
+        <Vaso
+          pressable
+          ripple
+          light="pointer"
+          radius={999}
+          depth={1.25}
+          blur={1.05}
+          dispersion={0.42}
+          specular={0.72}
+          className="inline-flex shrink-0"
+          style={{ borderRadius: 999 }}
+        >
+          {searchButtonInner}
+        </Vaso>
+      ) : (
+        <div className="inline-flex shrink-0 rounded-full border border-white/35 shadow-[inset_0_1px_1px_rgba(255,255,255,0.4)] backdrop-blur-md">
+          {searchButtonInner}
+        </div>
+      )
+    ) : null;
+
   const mobileTrigger = (
     <div className="flex shrink-0 items-center @md:hidden">
       <button
@@ -313,6 +374,7 @@ export default function SiteHeader({
           <div className="hidden flex-wrap items-center justify-center gap-2.5 @md:flex">
             {navLinksBlock}
             {actionButtonsBlock}
+            {searchButtonBlock}
           </div>
         </div>
       );
@@ -329,6 +391,7 @@ export default function SiteHeader({
           </div>
           <div className="flex flex-1 items-center justify-end gap-2">
             {actionButtonsBlock}
+            {searchButtonBlock}
             {mobileTrigger}
           </div>
         </div>
@@ -346,6 +409,7 @@ export default function SiteHeader({
           </div>
           <div className="flex flex-1 items-center justify-end gap-2">
             {actionButtonsBlock}
+            {searchButtonBlock}
             {mobileTrigger}
           </div>
         </div>
@@ -356,9 +420,10 @@ export default function SiteHeader({
     return (
       <div className="flex w-full items-center justify-between gap-3 px-3 py-2 @sm:px-5 @sm:py-2.5">
         {brandBlock}
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2">
           {navLinksBlock}
           {actionButtonsBlock}
+          {searchButtonBlock}
           {mobileTrigger}
         </div>
       </div>
@@ -497,6 +562,13 @@ export default function SiteHeader({
           </motion.nav>
         )}
       </AnimatePresence>
+
+      {!isPreview && (
+        <GlobalSearchModal
+          isOpen={searchOpen}
+          onClose={() => setSearchOpen(false)}
+        />
+      )}
     </header>
   );
 }

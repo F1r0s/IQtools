@@ -38,6 +38,7 @@ import {
   getArticleHref,
   slugifyTitle,
   type ArticleFaqItem,
+  type ArticleOfferCard,
   type EditorialPost,
   type PostCategory,
 } from '@/lib/posts-schema';
@@ -75,6 +76,8 @@ export default function WpAdminPostsManager({
   const [previewDevice, setPreviewDevice] = useState<PreviewDevice>('desktop');
   const [showAdvanced, setShowAdvanced] = useState(false);
 
+  const [takeawaysDraft, setTakeawaysDraft] = useState('');
+  const [offerCardsDraft, setOfferCardsDraft] = useState<ArticleOfferCard[]>([]);
   const [prosDraft, setProsDraft] = useState('');
   const [consDraft, setConsDraft] = useState('');
   const [faqsDraft, setFaqsDraft] = useState<ArticleFaqItem[]>([]);
@@ -89,6 +92,8 @@ export default function WpAdminPostsManager({
     initialMode: StudioViewMode = 'split'
   ) {
     setEditingPost({ ...post });
+    setTakeawaysDraft((post.keyTakeaways ?? []).join('\n'));
+    setOfferCardsDraft((post.offerCards ?? []).map((c) => ({ ...c })));
     setProsDraft((post.pros ?? []).join('\n'));
     setConsDraft((post.cons ?? []).join('\n'));
     setFaqsDraft((post.faqs ?? []).map((f) => ({ ...f })));
@@ -174,13 +179,21 @@ export default function WpAdminPostsManager({
       .map((f) => ({ question: f.question.trim(), answer: f.answer.trim() }))
       .filter((f) => f.question && f.answer);
 
+    const keyTakeaways = takeawaysDraft
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+    const offerCards = offerCardsDraft.filter((c) => c.name.trim().length > 0);
+
     return {
       ...editingPost,
+      keyTakeaways: keyTakeaways.length > 0 ? keyTakeaways : undefined,
+      offerCards: offerCards.length > 0 ? offerCards : undefined,
       pros: pros.length > 0 ? pros : undefined,
       cons: cons.length > 0 ? cons : undefined,
       faqs: faqs.length > 0 ? faqs : undefined,
     };
-  }, [editingPost, prosDraft, consDraft, faqsDraft]);
+  }, [editingPost, takeawaysDraft, offerCardsDraft, prosDraft, consDraft, faqsDraft]);
 
   function handleSavePost(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -648,6 +661,157 @@ export default function WpAdminPostsManager({
 
                 {showAdvanced && (
                   <div className="mt-3 space-y-4">
+                    {/* Key Takeaways */}
+                    <div className="space-y-1">
+                      <label className="block text-[11px] font-bold text-ink">
+                        Key Takeaways (One bullet per line)
+                      </label>
+                      <textarea
+                        rows={3}
+                        value={takeawaysDraft}
+                        onChange={(e) => setTakeawaysDraft(e.target.value)}
+                        placeholder="Key takeaway 1&#10;Key takeaway 2"
+                        className="w-full resize-none border border-stone-rule px-2.5 py-1.5 text-xs text-ink"
+                      />
+                    </div>
+
+                    {/* In-Article Offer Comparison Cards */}
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-bold text-ink">
+                          In-Article Offer Comparison Cards ({offerCardsDraft.length})
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setOfferCardsDraft([
+                              ...offerCardsDraft,
+                              {
+                                name: 'Recommended Tool',
+                                badge: 'TOP PICK 2027',
+                                highlight: 'Why readers should choose this option',
+                                priceOrPayout: '$24 / mo',
+                                ctaLabel: 'Visit Offer',
+                                ctaUrl: 'https://iqtools.com',
+                              },
+                            ])
+                          }
+                          className="inline-flex items-center gap-1 text-[11px] font-bold text-forest hover:underline"
+                        >
+                          <Plus className="h-3 w-3" />
+                          <span>Add Offer Card</span>
+                        </button>
+                      </div>
+
+                      {offerCardsDraft.map((card, idx) => (
+                        <div
+                          key={idx}
+                          className="space-y-2 border border-stone-rule bg-limestone/40 p-2.5"
+                        >
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="text"
+                              value={card.name}
+                              onChange={(e) =>
+                                setOfferCardsDraft((prev) =>
+                                  prev.map((c, i) =>
+                                    i === idx ? { ...c, name: e.target.value } : c
+                                  )
+                                )
+                              }
+                              placeholder="Tool / Network name"
+                              className="w-1/2 border border-stone-rule bg-white px-2 py-1 text-xs font-semibold text-ink"
+                            />
+                            <input
+                              type="text"
+                              value={card.badge}
+                              onChange={(e) =>
+                                setOfferCardsDraft((prev) =>
+                                  prev.map((c, i) =>
+                                    i === idx ? { ...c, badge: e.target.value } : c
+                                  )
+                                )
+                              }
+                              placeholder="BEST VALUE"
+                              className="w-1/2 border border-stone-rule bg-white px-2 py-1 text-[11px] text-ink"
+                            />
+                            <button
+                              type="button"
+                              aria-label="Remove offer card"
+                              onClick={() =>
+                                setOfferCardsDraft((prev) =>
+                                  prev.filter((_, i) => i !== idx)
+                                )
+                              }
+                              className="flex h-6 w-6 shrink-0 items-center justify-center border border-stone-rule bg-white text-ink-muted"
+                            >
+                              <X className="h-3 w-3" />
+                            </button>
+                          </div>
+                          <div className="grid grid-cols-2 gap-1.5">
+                            <input
+                              type="text"
+                              value={card.priceOrPayout}
+                              onChange={(e) =>
+                                setOfferCardsDraft((prev) =>
+                                  prev.map((c, i) =>
+                                    i === idx
+                                      ? { ...c, priceOrPayout: e.target.value }
+                                      : c
+                                  )
+                                )
+                              }
+                              placeholder="$28 / mo or Weekly"
+                              className="border border-stone-rule bg-white px-2 py-1 font-mono text-[11px] text-ink"
+                            />
+                            <input
+                              type="text"
+                              value={card.ctaLabel}
+                              onChange={(e) =>
+                                setOfferCardsDraft((prev) =>
+                                  prev.map((c, i) =>
+                                    i === idx
+                                      ? { ...c, ctaLabel: e.target.value }
+                                      : c
+                                  )
+                                )
+                              }
+                              placeholder="CTA Button Label"
+                              className="border border-stone-rule bg-white px-2 py-1 text-[11px] text-ink"
+                            />
+                          </div>
+                          <input
+                            type="text"
+                            value={card.highlight}
+                            onChange={(e) =>
+                              setOfferCardsDraft((prev) =>
+                                prev.map((c, i) =>
+                                  i === idx
+                                    ? { ...c, highlight: e.target.value }
+                                    : c
+                                )
+                              )
+                            }
+                            placeholder="Short 1-line highlight..."
+                            className="w-full border border-stone-rule bg-white px-2 py-1 text-[11px] text-ink"
+                          />
+                          <input
+                            type="url"
+                            value={card.ctaUrl}
+                            onChange={(e) =>
+                              setOfferCardsDraft((prev) =>
+                                prev.map((c, i) =>
+                                  i === idx ? { ...c, ctaUrl: e.target.value } : c
+                                )
+                              )
+                            }
+                            placeholder="https://partner.com/?ref=iqtools"
+                            className="w-full border border-stone-rule bg-white px-2 py-1 font-mono text-[11px] text-ink"
+                          />
+                        </div>
+                      ))}
+                    </div>
+
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div className="space-y-1">
                         <label className="block text-[11px] font-bold text-forest">

@@ -21,6 +21,13 @@ import {
   type HomepageBlock,
 } from '@/lib/homepage-layout-schema';
 import {
+  DEFAULT_2027_DEALS,
+  DEALS_UPDATED_EVENT,
+  filterDealsByCategory,
+  loadStoredDeals,
+  type DealOfferItem,
+} from '@/lib/deals-schema';
+import {
   DEFAULT_EDITORIAL_POSTS,
   LOCAL_POSTS_STORAGE_KEY,
   filterPostsByCategory,
@@ -142,6 +149,14 @@ export default function DynamicHomepageRenderer({
   const [newsletterSubscribed, setNewsletterSubscribed] = useState(false);
   const [clientBlocks, setClientBlocks] = useState<HomepageBlock[] | null>(null);
   const [clientPosts, setClientPosts] = useState<EditorialPost[] | null>(null);
+  const [deals, setDeals] = useState<DealOfferItem[]>(DEFAULT_2027_DEALS);
+
+  useEffect(() => {
+    const syncDeals = () => setDeals(loadStoredDeals());
+    syncDeals();
+    window.addEventListener(DEALS_UPDATED_EVENT, syncDeals);
+    return () => window.removeEventListener(DEALS_UPDATED_EVENT, syncDeals);
+  }, []);
 
   useEffect(() => {
     if (isPreview) return;
@@ -690,7 +705,7 @@ export default function DynamicHomepageRenderer({
           {renderSectionDivider(
             { ...block, icon: 'schedule' },
             'SEE MORE',
-            '/evaluations',
+            '/latest',
             'subtitle',
             'Latest'
           )}
@@ -1331,6 +1346,105 @@ export default function DynamicHomepageRenderer({
     );
   };
 
+  // LAYOUT 9: Lifehacker DEALS & TOP 2027 OFFERS Conversion Strip
+  const renderDealsStrip = (block: HomepageBlock) => {
+    const activeDeals = filterDealsByCategory(deals, block.category).slice(0, 4);
+    const dark = isDarkColor(block.styles.containerBg);
+    const cardBg = dark ? '#1E293B' : '#FFFFFF';
+    const borderClass = dark ? 'border-slate-700' : 'border-stone-rule';
+    const primaryText = dark ? '#F8FAFC' : '#0F172A';
+
+    return (
+      <>
+        {renderSectionDivider(block, 'SEE MORE', '/latest')}
+        <div className="grid grid-cols-1 gap-4 @sm:grid-cols-2 @lg:grid-cols-4">
+          {activeDeals.map((deal) => {
+            const isExternal =
+              deal.href.startsWith('https://') ||
+              deal.href.startsWith('http://');
+
+            return (
+              <div
+                key={deal.id}
+                className={`flex flex-col justify-between border ${borderClass} p-4 transition-colors duration-150 hover:border-sky-jersey`}
+                style={{ backgroundColor: cardBg }}
+              >
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span
+                      className="inline-flex items-center gap-1 rounded-full bg-sky-soft px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider"
+                      style={{ color: block.styles.accentColor }}
+                    >
+                      <MaterialIcon
+                        name={deal.icon}
+                        size={13}
+                        style={{ color: block.styles.accentColor }}
+                      />
+                      <span>{deal.badge}</span>
+                    </span>
+                  </div>
+
+                  <h3
+                    className="text-base font-bold leading-snug"
+                    style={{ color: primaryText }}
+                  >
+                    {deal.title}
+                  </h3>
+
+                  <div className="flex items-baseline gap-2">
+                    <span
+                      className="font-mono text-lg font-bold tabular-nums"
+                      style={{ color: block.styles.accentColor }}
+                    >
+                      {deal.priceOrPayout}
+                    </span>
+                    {deal.originalPrice && (
+                      <span
+                        className="font-mono text-xs line-through opacity-65"
+                        style={{ color: block.styles.bodyColor }}
+                      >
+                        {deal.originalPrice}
+                      </span>
+                    )}
+                  </div>
+
+                  <p
+                    className="text-xs leading-relaxed"
+                    style={{ color: block.styles.bodyColor }}
+                  >
+                    {deal.summary}
+                  </p>
+                </div>
+
+                <div className="mt-4 pt-3">
+                  {isExternal && !isPreview ? (
+                    <a
+                      href={deal.href}
+                      target="_blank"
+                      rel="sponsored noopener noreferrer"
+                      className="inline-flex w-full items-center justify-center gap-1.5 bg-sky-jersey-gradient px-3.5 py-2 text-xs font-bold text-white transition-opacity hover:opacity-95"
+                    >
+                      <span>{deal.ctaLabel}</span>
+                      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </a>
+                  ) : (
+                    <Link
+                      {...renderLinkProps(deal.href)}
+                      className="inline-flex w-full items-center justify-center gap-1.5 bg-sky-jersey-gradient px-3.5 py-2 text-xs font-bold text-white transition-opacity hover:opacity-95"
+                    >
+                      <span>{deal.ctaLabel}</span>
+                      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </>
+    );
+  };
+
   return (
     <div className="@container bg-white">
       <div className="border-b border-stone-rule bg-white">
@@ -1404,6 +1518,7 @@ export default function DynamicHomepageRenderer({
                   renderCategorySpotlight(block, shownIds)}
                 {block.layout === 'three-column-grid' &&
                   renderThreeColumnGrid(block, shownIds)}
+                {block.layout === 'deals-strip' && renderDealsStrip(block)}
                 {block.layout === 'benchmark-matrix' &&
                   renderBenchmarkMatrix(block)}
                 {block.layout === 'newsletter-banner' &&

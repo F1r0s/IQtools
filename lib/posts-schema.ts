@@ -9,6 +9,15 @@ export interface ArticleFaqItem {
   answer: string;
 }
 
+export interface ArticleOfferCard {
+  name: string;
+  badge: string;
+  highlight: string;
+  priceOrPayout: string;
+  ctaLabel: string;
+  ctaUrl: string;
+}
+
 export interface EditorialPost {
   id: string;
   slug: string;
@@ -16,6 +25,8 @@ export interface EditorialPost {
   excerpt: string;
   content: string;
   verdict?: string;
+  keyTakeaways?: string[];
+  offerCards?: ArticleOfferCard[];
   pros?: string[];
   cons?: string[];
   ctaLabel?: string;
@@ -221,6 +232,29 @@ export const DEFAULT_EDITORIAL_POSTS: EditorialPost[] = [
       'Self-hosted n8n requires basic Docker & Postgres maintenance',
       'Zapier multi-step task counts escalate quickly on iterative LLM loops',
     ],
+    keyTakeaways: [
+      'Self-hosted n8n averages $24/mo at 50,000 workflow runs — up to 4.8x cheaper than per-task billing.',
+      'Make Pro ($34.12/mo) gives non-developers the fastest visual router and webhook retry setup.',
+      'Separate deterministic JSON filters from LLM nodes to cut token and operation bills immediately.',
+    ],
+    offerCards: [
+      {
+        name: 'n8n Self-Host / Cloud',
+        badge: 'BEST VALUE 2027',
+        highlight: 'Lowest cost per 50k multi-step AI runs',
+        priceOrPayout: '$24 / mo',
+        ctaLabel: 'Try n8n',
+        ctaUrl: 'https://n8n.io',
+      },
+      {
+        name: 'Make (Pro Plan)',
+        badge: 'FASTEST SETUP',
+        highlight: 'Visual branching without managing a VPS',
+        priceOrPayout: '$34.12 / mo',
+        ctaLabel: 'Try Make Free',
+        ctaUrl: 'https://www.make.com',
+      },
+    ],
     ctaLabel: 'Read Full 2027 Evaluation',
     ctaUrl: '/evaluations',
     faqs: [
@@ -270,6 +304,29 @@ export const DEFAULT_EDITORIAL_POSTS: EditorialPost[] = [
       'Kinsta starts higher for brand-new low-traffic blogs',
       'Hostinger lowest pricing requires multi-year upfront commitment',
     ],
+    keyTakeaways: [
+      'Cloudways delivers sub-200ms TTFB with honest pay-as-you-go billing and zero renewal price shock.',
+      'Hostinger Cloud Startup ($7.99/mo) is the best entry host for launching new AdSense & CPA sites.',
+      'Avoid $2.99 shared promo plans that jump 400% after year one.',
+    ],
+    offerCards: [
+      {
+        name: 'Cloudways Managed Cloud',
+        badge: 'TOP PERFORMANCE',
+        highlight: 'Fastest global TTFB + zero renewal spikes',
+        priceOrPayout: '$28 / mo',
+        ctaLabel: 'Start Cloudways',
+        ctaUrl: 'https://www.cloudways.com',
+      },
+      {
+        name: 'Hostinger Cloud Startup',
+        badge: 'BEST BUDGET 2027',
+        highlight: 'LiteSpeed NVMe stack built for new blogs',
+        priceOrPayout: '$7.99 / mo',
+        ctaLabel: 'Claim Hostinger Deal',
+        ctaUrl: 'https://www.hostinger.com',
+      },
+    ],
     ctaLabel: 'Read 2027 Testing Methodology',
     ctaUrl: '/methodology',
     faqs: [
@@ -313,6 +370,29 @@ export const DEFAULT_EDITORIAL_POSTS: EditorialPost[] = [
     cons: [
       'Tier-1 networks require a quick phone or chat screening call',
       'Strict traffic compliance rules—never send unapproved incentivized clicks',
+    ],
+    keyTakeaways: [
+      'MaxBounty leads for high-EPC finance & software CPA campaigns with weekly payouts ($100 min).',
+      'OGAds, MyLead, and CPAlead offer the fastest approvals for new 2027 publishers.',
+      'Pair weekly CPA offers with recurring SaaS & hosting commissions for stable compounding income.',
+    ],
+    offerCards: [
+      {
+        name: 'MaxBounty CPA',
+        badge: 'HIGHEST EPC',
+        highlight: 'Top finance, SaaS & lead-gen offers',
+        priceOrPayout: 'Weekly ($100 Min)',
+        ctaLabel: 'Visit MaxBounty',
+        ctaUrl: 'https://www.maxbounty.com',
+      },
+      {
+        name: 'OGAds Network',
+        badge: 'BEGINNER FRIENDLY',
+        highlight: 'Leading content locking & mobile CPA',
+        priceOrPayout: 'Net-7 / Weekly',
+        ctaLabel: 'Visit OGAds',
+        ctaUrl: 'https://ogads.com',
+      },
     ],
     ctaLabel: 'Read Full 2027 Guide',
     ctaUrl: '/evaluations',
@@ -596,6 +676,10 @@ export const DEFAULT_EDITORIAL_POSTS: EditorialPost[] = [
 export function cloneDefaultPosts(): EditorialPost[] {
   return DEFAULT_EDITORIAL_POSTS.map((post) => ({
     ...post,
+    keyTakeaways: post.keyTakeaways ? [...post.keyTakeaways] : undefined,
+    offerCards: post.offerCards
+      ? post.offerCards.map((c) => ({ ...c }))
+      : undefined,
     pros: post.pros ? [...post.pros] : undefined,
     cons: post.cons ? [...post.cons] : undefined,
     faqs: post.faqs ? post.faqs.map((f) => ({ ...f })) : undefined,
@@ -713,6 +797,50 @@ export function sanitizePosts(input: unknown): EditorialPost[] | null {
           .slice(0, 8)
       : fallback?.cons;
 
+    const keyTakeaways = Array.isArray(raw.keyTakeaways)
+      ? raw.keyTakeaways
+          .filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+          .map((item) => item.trim().slice(0, 220))
+          .slice(0, 6)
+      : fallback?.keyTakeaways;
+
+    const offerCards = Array.isArray(raw.offerCards)
+      ? raw.offerCards
+          .filter(
+            (item): item is ArticleOfferCard =>
+              Boolean(
+                item &&
+                  typeof item === 'object' &&
+                  typeof item.name === 'string' &&
+                  item.name.trim()
+              )
+          )
+          .map((item) => ({
+            name: item.name.trim().slice(0, 60),
+            badge:
+              typeof item.badge === 'string' && item.badge.trim()
+                ? item.badge.trim().slice(0, 28).toUpperCase()
+                : 'TOP PICK',
+            highlight:
+              typeof item.highlight === 'string'
+                ? item.highlight.trim().slice(0, 120)
+                : '',
+            priceOrPayout:
+              typeof item.priceOrPayout === 'string'
+                ? item.priceOrPayout.trim().slice(0, 32)
+                : '',
+            ctaLabel:
+              typeof item.ctaLabel === 'string' && item.ctaLabel.trim()
+                ? item.ctaLabel.trim().slice(0, 36)
+                : 'View Offer',
+            ctaUrl:
+              typeof item.ctaUrl === 'string' && item.ctaUrl.trim()
+                ? item.ctaUrl.trim().slice(0, 300)
+                : '/',
+          }))
+          .slice(0, 4)
+      : fallback?.offerCards;
+
     const faqs = Array.isArray(raw.faqs)
       ? raw.faqs
           .filter(
@@ -743,6 +871,8 @@ export function sanitizePosts(input: unknown): EditorialPost[] | null {
         typeof raw.verdict === 'string' && raw.verdict.trim().length > 0
           ? raw.verdict.trim().slice(0, 500)
           : fallback?.verdict,
+      keyTakeaways,
+      offerCards,
       pros,
       cons,
       ctaLabel:

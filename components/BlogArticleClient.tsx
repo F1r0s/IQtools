@@ -238,23 +238,62 @@ function ArticleReaderView({
             </span>
           </nav>
 
-          <button
-            type="button"
-            onClick={handleCopyShareLink}
-            className="inline-flex items-center gap-1.5 border border-stone-rule bg-white px-3 py-1.5 text-xs font-semibold text-ink transition-colors hover:border-sky-border hover:text-forest"
-          >
-            {copiedLink ? (
+          <div className="flex flex-wrap items-center gap-1.5">
+            {!isPreview && (
               <>
-                <Check className="h-3.5 w-3.5 text-forest" aria-hidden="true" />
-                <span>Link Copied</span>
-              </>
-            ) : (
-              <>
-                <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>Share Article</span>
+                <a
+                  href={`https://wa.me/?text=${encodeURIComponent(
+                    `${post.title} — ${typeof window !== 'undefined' ? window.location.href : ''}`
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center border border-stone-rule bg-white px-2.5 py-1.5 text-[11px] font-semibold text-ink transition-colors hover:border-sky-border hover:text-forest"
+                >
+                  WhatsApp
+                </a>
+                <a
+                  href={`https://t.me/share/url?url=${encodeURIComponent(
+                    typeof window !== 'undefined' ? window.location.href : ''
+                  )}&text=${encodeURIComponent(post.title)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center border border-stone-rule bg-white px-2.5 py-1.5 text-[11px] font-semibold text-ink transition-colors hover:border-sky-border hover:text-forest"
+                >
+                  Telegram
+                </a>
+                <a
+                  href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(
+                    post.title
+                  )}&url=${encodeURIComponent(
+                    typeof window !== 'undefined' ? window.location.href : ''
+                  )}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center border border-stone-rule bg-white px-2.5 py-1.5 text-[11px] font-semibold text-ink transition-colors hover:border-sky-border hover:text-forest"
+                >
+                  X
+                </a>
               </>
             )}
-          </button>
+
+            <button
+              type="button"
+              onClick={handleCopyShareLink}
+              className="inline-flex items-center gap-1.5 border border-stone-rule bg-white px-3 py-1.5 text-[11px] font-semibold text-ink transition-colors hover:border-sky-border hover:text-forest"
+            >
+              {copiedLink ? (
+                <>
+                  <Check className="h-3.5 w-3.5 text-forest" aria-hidden="true" />
+                  <span>Copied</span>
+                </>
+              ) : (
+                <>
+                  <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>Copy Link</span>
+                </>
+              )}
+            </button>
+          </div>
         </div>
 
         {/* Article Header */}
@@ -357,6 +396,96 @@ function ArticleReaderView({
                     </span>
                   </div>
                 )}
+              </div>
+            )}
+
+            {/* Lifehacker-Style Key Takeaways Box */}
+            {post.keyTakeaways && post.keyTakeaways.length > 0 && (
+              <div className="border border-stone-rule bg-limestone/50 p-5">
+                <div className="mb-3 flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-ink">
+                  <MaterialIcon
+                    name="bolt"
+                    size={16}
+                    className="text-sky-border"
+                  />
+                  <span>Key Takeaways</span>
+                </div>
+                <ul className="space-y-2 text-sm leading-relaxed text-ink">
+                  {post.keyTakeaways.map((point, idx) => (
+                    <li key={idx} className="flex items-start gap-2.5">
+                      <Check
+                        className="mt-0.5 h-4 w-4 shrink-0 text-forest"
+                        aria-hidden="true"
+                      />
+                      <span>{point}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {/* Lifehacker-Style In-Article Offer / Tool Comparison Cards */}
+            {post.offerCards && post.offerCards.length > 0 && (
+              <div className="space-y-3">
+                <div className="flex items-center gap-3">
+                  <span className="shrink-0 text-xs font-bold uppercase tracking-[0.08em] text-ink">
+                    Top 2027 Picks Compared
+                  </span>
+                  <div className="h-[2px] flex-1 bg-sky-jersey/50" />
+                </div>
+                <div className="grid grid-cols-1 gap-4 @sm:grid-cols-2">
+                  {post.offerCards.map((card, idx) => {
+                    const ext =
+                      card.ctaUrl.startsWith('https://') ||
+                      card.ctaUrl.startsWith('http://');
+                    return (
+                      <div
+                        key={idx}
+                        className="flex flex-col justify-between border border-stone-rule bg-white p-5 transition-colors hover:border-sky-jersey"
+                      >
+                        <div className="space-y-2">
+                          <span className="inline-block rounded-full bg-sky-soft px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-forest">
+                            {card.badge}
+                          </span>
+                          <div className="text-base font-bold text-ink">
+                            {card.name}
+                          </div>
+                          {card.priceOrPayout && (
+                            <div className="font-mono text-lg font-bold text-forest">
+                              {card.priceOrPayout}
+                            </div>
+                          )}
+                          {card.highlight && (
+                            <p className="text-xs leading-relaxed text-ink-muted">
+                              {card.highlight}
+                            </p>
+                          )}
+                        </div>
+                        <div className="mt-4 pt-3">
+                          {ext && !isPreview ? (
+                            <a
+                              href={card.ctaUrl}
+                              target="_blank"
+                              rel="sponsored noopener noreferrer"
+                              className="inline-flex w-full items-center justify-center gap-1.5 bg-sky-jersey-gradient px-4 py-2 text-xs font-bold text-white transition-opacity hover:opacity-95"
+                            >
+                              <span>{card.ctaLabel}</span>
+                              <ArrowUpRight className="h-3.5 w-3.5" />
+                            </a>
+                          ) : (
+                            <Link
+                              {...linkGuard(card.ctaUrl)}
+                              className="inline-flex w-full items-center justify-center gap-1.5 bg-sky-jersey-gradient px-4 py-2 text-xs font-bold text-white transition-opacity hover:opacity-95"
+                            >
+                              <span>{card.ctaLabel}</span>
+                              <ArrowUpRight className="h-3.5 w-3.5" />
+                            </Link>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
               </div>
             )}
 

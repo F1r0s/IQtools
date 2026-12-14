@@ -28,6 +28,14 @@ export default function SiteFooter() {
             <ul className="space-y-2 text-sm text-ink-muted">
               <li>
                 <Link
+                  href="/latest"
+                  className="transition-colors duration-150 hover:text-forest hover:underline hover:underline-offset-4"
+                >
+                  Latest 2027 Guides
+                </Link>
+              </li>
+              <li>
+                <Link
                   href="/category/ai-automation"
                   className="transition-colors duration-150 hover:text-forest hover:underline hover:underline-offset-4"
                 >
@@ -110,13 +118,20 @@ export default function SiteFooter() {
           </div>
         </div>
 
-        <div className="flex flex-col justify-between gap-3 pt-6 text-xs text-ink-muted sm:flex-row sm:items-center">
-          <p>
-            © 2026–2027 {PUBLICATION_META.name}. All rights reserved.
+        <div className="space-y-3 pt-6 text-xs text-ink-muted">
+          <p className="max-w-4xl leading-relaxed text-[11px] text-ink-muted/90">
+            {PUBLICATION_META.name} is independently operated and reader-supported.
+            If you register or subscribe through qualifying partner links on our
+            site, we may earn an affiliate commission at no extra cost to you.
           </p>
-          <p className="font-mono tabular-nums">
-            {PUBLICATION_META.issueLabel} · {PUBLICATION_META.editionPeriod}
-          </p>
+          <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+            <p>
+              © 2026–2027 {PUBLICATION_META.name}. All rights reserved.
+            </p>
+            <p className="font-mono tabular-nums">
+              {PUBLICATION_META.issueLabel} · {PUBLICATION_META.editionPeriod}
+            </p>
+          </div>
         </div>
       </div>
     </footer>
