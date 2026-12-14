@@ -1,7 +1,22 @@
+export type NavbarLayoutMode =
+  | 'brand-left-menu-right'
+  | 'split-center'
+  | 'menu-left-brand-center'
+  | 'centered-stack';
+
 export interface NavbarPrimaryLink {
   id: string;
   label: string;
   href: string;
+}
+
+export interface NavbarActionButton {
+  id: string;
+  label: string;
+  href: string;
+  bgColor: string;
+  textColor: string;
+  icon?: string;
 }
 
 export interface NavbarTopicItem {
@@ -15,6 +30,12 @@ export interface NavbarTopicItem {
 export interface NavbarConfig {
   brandBadge: string;
   brandName: string;
+  layoutMode: NavbarLayoutMode;
+  brandPillColor: string;
+  brandTextColor: string;
+  navPillColor: string;
+  navTextColor: string;
+  pillOpacity: number;
   ctaLabel: string;
   ctaIcon: string;
   showTopicBar: boolean;
@@ -23,11 +44,39 @@ export interface NavbarConfig {
   meshMid: string;
   meshLight: string;
   primaryLinks: NavbarPrimaryLink[];
+  actionButtons: NavbarActionButton[];
   topicLinks: NavbarTopicItem[];
 }
 
 export const LOCAL_NAVBAR_STORAGE_KEY = 'iqtools_navbar_v1';
 export const NAVBAR_UPDATED_EVENT = 'iqtools-navbar-updated';
+
+export const NAVBAR_LAYOUT_MODES: {
+  id: NavbarLayoutMode;
+  label: string;
+  hint: string;
+}[] = [
+  {
+    id: 'brand-left-menu-right',
+    label: 'Brand Left · Menu Right',
+    hint: 'Clean minimal editorial bar',
+  },
+  {
+    id: 'split-center',
+    label: 'Brand Left · Menu Center',
+    hint: 'Balanced 3-zone header',
+  },
+  {
+    id: 'menu-left-brand-center',
+    label: 'Menu Left · Brand Center',
+    hint: 'Magazine masthead style',
+  },
+  {
+    id: 'centered-stack',
+    label: 'Brand Center · Menu Below',
+    hint: 'Stacked publication layout',
+  },
+];
 
 export const NAVBAR_MESH_PRESETS: {
   name: string;
@@ -64,61 +113,50 @@ export const NAVBAR_MESH_PRESETS: {
 export const DEFAULT_NAVBAR_CONFIG: NavbarConfig = {
   brandBadge: 'IQ',
   brandName: 'IQTools',
-  ctaLabel: 'Submit a Tool',
+  layoutMode: 'brand-left-menu-right',
+  brandPillColor: '#FFFFFF',
+  brandTextColor: '#FFFFFF',
+  navPillColor: '#FFFFFF',
+  navTextColor: '#FFFFFF',
+  pillOpacity: 20,
+  ctaLabel: '',
   ctaIcon: 'auto_awesome',
-  showTopicBar: true,
-  rightTagline: '2027 Independent Audits · AI · Hosting · CPA',
+  showTopicBar: false,
+  rightTagline: '',
   meshStart: '#3898EC',
   meshMid: '#6CABDD',
   meshLight: '#A7D8F5',
   primaryLinks: [
-    { id: 'nav-eval', label: 'Evaluations', href: '/evaluations' },
-    { id: 'nav-method', label: 'Methodology', href: '/methodology' },
+    { id: 'nav-ai', label: 'AI & Automation', href: '/category/ai-automation' },
+    { id: 'nav-hosting', label: 'Hosting 2027', href: '/category/best-hosting-2027' },
+    { id: 'nav-cpa', label: 'Make Money & CPA', href: '/category/make-money-cpa' },
     { id: 'nav-about', label: 'About', href: '/about' },
   ],
-  topicLinks: [
-    {
-      id: 'topic-ai',
-      label: 'AI & Automation',
-      href: '/#ai-automation',
-      icon: 'smart_toy',
-      iconColor: '#3898EC',
-    },
-    {
-      id: 'topic-hosting',
-      label: 'Best Hosting 2027',
-      href: '/#hosting',
-      icon: 'dns',
-      iconColor: '#3898EC',
-    },
-    {
-      id: 'topic-cpa',
-      label: 'Make Money & CPA',
-      href: '/#make-money',
-      icon: 'payments',
-      iconColor: '#3898EC',
-    },
-    {
-      id: 'topic-ledger',
-      label: '2027 Price Ledger',
-      href: '/benchmarks',
-      icon: 'table_chart',
-      iconColor: '#3898EC',
-    },
-    {
-      id: 'topic-audits',
-      label: 'Deep Audits',
-      href: '/evaluations',
-      icon: 'verified',
-      iconColor: '#3898EC',
-    },
-  ],
+  actionButtons: [],
+  topicLinks: [],
 };
+
+export function hexToRgba(hex: string, opacityPercent: number): string {
+  const cleaned = hex.trim();
+  const alpha = Math.min(1, Math.max(0, opacityPercent / 100));
+  if (!/^#[0-9a-fA-F]{3,6}$/.test(cleaned)) {
+    return `rgba(255, 255, 255, ${alpha})`;
+  }
+  const full =
+    cleaned.length === 4
+      ? `${cleaned[1]}${cleaned[1]}${cleaned[2]}${cleaned[2]}${cleaned[3]}${cleaned[3]}`
+      : cleaned.slice(1, 7);
+  const r = parseInt(full.slice(0, 2), 16);
+  const g = parseInt(full.slice(2, 4), 16);
+  const b = parseInt(full.slice(4, 6), 16);
+  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+}
 
 export function cloneDefaultNavbarConfig(): NavbarConfig {
   return {
     ...DEFAULT_NAVBAR_CONFIG,
     primaryLinks: DEFAULT_NAVBAR_CONFIG.primaryLinks.map((l) => ({ ...l })),
+    actionButtons: DEFAULT_NAVBAR_CONFIG.actionButtons.map((b) => ({ ...b })),
     topicLinks: DEFAULT_NAVBAR_CONFIG.topicLinks.map((t) => ({ ...t })),
   };
 }
@@ -137,6 +175,13 @@ function isSafeIcon(val: unknown, fallback: string): string {
   return fallback;
 }
 
+const VALID_LAYOUTS = new Set<NavbarLayoutMode>([
+  'brand-left-menu-right',
+  'split-center',
+  'menu-left-brand-center',
+  'centered-stack',
+]);
+
 export function sanitizeNavbarConfig(input: unknown): NavbarConfig | null {
   if (!input || typeof input !== 'object') return null;
   const raw = input as Partial<NavbarConfig>;
@@ -144,7 +189,10 @@ export function sanitizeNavbarConfig(input: unknown): NavbarConfig | null {
 
   const primaryLinks: NavbarPrimaryLink[] = Array.isArray(raw.primaryLinks)
     ? raw.primaryLinks
-        .filter((item): item is NavbarPrimaryLink => Boolean(item && typeof item === 'object'))
+        .filter((item): item is NavbarPrimaryLink =>
+          Boolean(item && typeof item === 'object')
+        )
+        .filter((item) => item.href !== '/benchmarks')
         .slice(0, 8)
         .map((item, i) => ({
           id:
@@ -162,27 +210,44 @@ export function sanitizeNavbarConfig(input: unknown): NavbarConfig | null {
         }))
     : defaults.primaryLinks;
 
-  const topicLinks: NavbarTopicItem[] = Array.isArray(raw.topicLinks)
-    ? raw.topicLinks
-        .filter((item): item is NavbarTopicItem => Boolean(item && typeof item === 'object'))
-        .slice(0, 8)
+  const actionButtons: NavbarActionButton[] = Array.isArray(raw.actionButtons)
+    ? raw.actionButtons
+        .filter((item): item is NavbarActionButton =>
+          Boolean(item && typeof item === 'object')
+        )
+        .slice(0, 4)
         .map((item, i) => ({
           id:
             typeof item.id === 'string' && item.id.trim()
               ? item.id.trim().slice(0, 32)
-              : `topic-${i + 1}`,
+              : `btn-${i + 1}`,
           label:
             typeof item.label === 'string' && item.label.trim()
-              ? item.label.trim().slice(0, 40)
-              : 'Topic',
+              ? item.label.trim().slice(0, 32)
+              : 'Button',
           href:
             typeof item.href === 'string' && item.href.trim()
-              ? item.href.trim().slice(0, 160)
-              : '/benchmarks',
-          icon: isSafeIcon(item.icon, 'auto_awesome'),
-          iconColor: isSafeHex(item.iconColor, '#3898EC'),
+              ? item.href.trim().slice(0, 240)
+              : '/',
+          bgColor: isSafeHex(item.bgColor, '#FFFFFF'),
+          textColor: isSafeHex(item.textColor, '#1D5F8A'),
+          icon:
+            typeof item.icon === 'string' && item.icon.trim()
+              ? isSafeIcon(item.icon, 'arrow_forward')
+              : undefined,
         }))
-    : defaults.topicLinks;
+    : [];
+
+  const layoutMode: NavbarLayoutMode = VALID_LAYOUTS.has(
+    raw.layoutMode as NavbarLayoutMode
+  )
+    ? (raw.layoutMode as NavbarLayoutMode)
+    : defaults.layoutMode;
+
+  const pillOpacity =
+    typeof raw.pillOpacity === 'number' && Number.isFinite(raw.pillOpacity)
+      ? Math.min(100, Math.max(0, Math.round(raw.pillOpacity)))
+      : defaults.pillOpacity;
 
   return {
     brandBadge:
@@ -193,24 +258,22 @@ export function sanitizeNavbarConfig(input: unknown): NavbarConfig | null {
       typeof raw.brandName === 'string' && raw.brandName.trim()
         ? raw.brandName.trim().slice(0, 32)
         : defaults.brandName,
-    ctaLabel:
-      typeof raw.ctaLabel === 'string' && raw.ctaLabel.trim()
-        ? raw.ctaLabel.trim().slice(0, 32)
-        : defaults.ctaLabel,
+    layoutMode,
+    brandPillColor: isSafeHex(raw.brandPillColor, defaults.brandPillColor),
+    brandTextColor: isSafeHex(raw.brandTextColor, defaults.brandTextColor),
+    navPillColor: isSafeHex(raw.navPillColor, defaults.navPillColor),
+    navTextColor: isSafeHex(raw.navTextColor, defaults.navTextColor),
+    pillOpacity,
+    ctaLabel: '',
     ctaIcon: isSafeIcon(raw.ctaIcon, defaults.ctaIcon),
-    showTopicBar: raw.showTopicBar !== false,
-    rightTagline:
-      typeof raw.rightTagline === 'string'
-        ? raw.rightTagline.trim().slice(0, 80)
-        : defaults.rightTagline,
+    showTopicBar: false,
+    rightTagline: '',
     meshStart: isSafeHex(raw.meshStart, defaults.meshStart),
     meshMid: isSafeHex(raw.meshMid, defaults.meshMid),
     meshLight: isSafeHex(raw.meshLight, defaults.meshLight),
-    primaryLinks: (() => {
-      const filtered = primaryLinks.filter((l) => l.href !== '/benchmarks');
-      return filtered.length > 0 ? filtered : defaults.primaryLinks;
-    })(),
-    topicLinks,
+    primaryLinks: primaryLinks.length > 0 ? primaryLinks : defaults.primaryLinks,
+    actionButtons,
+    topicLinks: [],
   };
 }
 

@@ -5,6 +5,7 @@ import Link from 'next/link';
 import {
   ArrowDown,
   ArrowLeft,
+  ArrowRight,
   ArrowUp,
   ArrowUpRight,
   FileText,
@@ -58,10 +59,12 @@ import {
 } from '@/lib/homepage-layout-schema';
 import { readAndCompressImageFile } from '@/lib/image-upload';
 import {
+  NAVBAR_LAYOUT_MODES,
   NAVBAR_MESH_PRESETS,
   cloneDefaultNavbarConfig,
   saveStoredNavbarConfig,
   type NavbarConfig,
+  type NavbarLayoutMode,
 } from '@/lib/navbar-schema';
 import {
   EDITABLE_PAGES,
@@ -1805,6 +1808,132 @@ export default function AdminPageBuilder({
                   </div>
                 </div>
 
+                {/* Navbar Layout Position */}
+                <div className="space-y-1.5 border-t border-stone-rule pt-3">
+                  <span className="block text-[11px] font-bold text-ink">
+                    Navbar Layout Position
+                  </span>
+                  <div className="grid grid-cols-1 gap-1.5">
+                    {NAVBAR_LAYOUT_MODES.map((mode) => {
+                      const active = activeNavbar.layoutMode === mode.id;
+                      return (
+                        <button
+                          key={mode.id}
+                          type="button"
+                          onClick={() =>
+                            updateNavbar((n) => ({
+                              ...n,
+                              layoutMode: mode.id as NavbarLayoutMode,
+                            }))
+                          }
+                          className={`flex flex-col items-start border px-2.5 py-1.5 text-left transition-colors ${
+                            active
+                              ? 'border-forest bg-sky-soft'
+                              : 'border-stone-rule bg-white hover:border-sky-border'
+                          }`}
+                        >
+                          <span className="text-[11px] font-bold text-ink">
+                            {mode.label}
+                          </span>
+                          <span className="text-[10px] text-ink-muted">
+                            {mode.hint}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Bubble & Text Colors */}
+                <div className="space-y-2.5 border-t border-stone-rule pt-3">
+                  <span className="block text-[11px] font-bold text-ink">
+                    Bubble &amp; Text Colors
+                  </span>
+                  <div className="grid grid-cols-2 gap-2">
+                    {(
+                      [
+                        {
+                          key: 'brandPillColor',
+                          label: 'Brand Bubble',
+                          fallback: '#FFFFFF',
+                        },
+                        {
+                          key: 'brandTextColor',
+                          label: 'Brand Text',
+                          fallback: '#FFFFFF',
+                        },
+                        {
+                          key: 'navPillColor',
+                          label: 'Menu Bubble',
+                          fallback: '#FFFFFF',
+                        },
+                        {
+                          key: 'navTextColor',
+                          label: 'Menu Text',
+                          fallback: '#FFFFFF',
+                        },
+                      ] as const
+                    ).map((field) => (
+                      <div key={field.key} className="space-y-1">
+                        <label className="block text-[10px] font-semibold text-ink-muted">
+                          {field.label}
+                        </label>
+                        <div className="flex items-center gap-1">
+                          <input
+                            type="color"
+                            value={toColorPickerHex(
+                              activeNavbar[field.key],
+                              field.fallback
+                            )}
+                            onChange={(e) =>
+                              updateNavbar((n) => ({
+                                ...n,
+                                [field.key]: e.target.value,
+                              }))
+                            }
+                            className="h-7 w-7 shrink-0 cursor-pointer border border-stone-rule bg-white p-0.5"
+                          />
+                          <input
+                            type="text"
+                            value={activeNavbar[field.key]}
+                            onChange={(e) =>
+                              updateNavbar((n) => ({
+                                ...n,
+                                [field.key]: e.target.value,
+                              }))
+                            }
+                            className="w-full border border-stone-rule px-1.5 py-1 font-mono text-[10px] text-ink"
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div className="space-y-1 pt-1">
+                    <div className="flex items-center justify-between text-[10px]">
+                      <span className="font-semibold text-ink-muted">
+                        Bubble Fill Opacity (Glass → Solid)
+                      </span>
+                      <span className="font-mono font-bold text-forest">
+                        {activeNavbar.pillOpacity}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={0}
+                      max={100}
+                      value={activeNavbar.pillOpacity}
+                      onChange={(e) =>
+                        updateNavbar((n) => ({
+                          ...n,
+                          pillOpacity: Number(e.target.value),
+                        }))
+                      }
+                      className="w-full accent-forest"
+                    />
+                  </div>
+                </div>
+
                 <div className="space-y-2 border-t border-stone-rule pt-3">
                   <span className="block text-[11px] font-bold text-ink">
                     Navbar Sky-Blue Gradient Colors
@@ -1883,8 +2012,40 @@ export default function AdminPageBuilder({
                     </button>
                   </div>
                   <div className="space-y-1.5">
-                    {activeNavbar.primaryLinks.map((link) => (
-                      <div key={link.id} className="flex items-center gap-1.5">
+                    {activeNavbar.primaryLinks.map((link, idx) => (
+                      <div key={link.id} className="flex items-center gap-1">
+                        <button
+                          type="button"
+                          aria-label="Move link left"
+                          disabled={idx === 0}
+                          onClick={() =>
+                            updateNavbar((n) => {
+                              const next = [...n.primaryLinks];
+                              const [moved] = next.splice(idx, 1);
+                              next.splice(idx - 1, 0, moved);
+                              return { ...n, primaryLinks: next };
+                            })
+                          }
+                          className="flex h-6 w-5 shrink-0 items-center justify-center border border-stone-rule text-ink-muted hover:text-ink disabled:opacity-25"
+                        >
+                          <ArrowLeft className="h-3 w-3" />
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Move link right"
+                          disabled={idx === activeNavbar.primaryLinks.length - 1}
+                          onClick={() =>
+                            updateNavbar((n) => {
+                              const next = [...n.primaryLinks];
+                              const [moved] = next.splice(idx, 1);
+                              next.splice(idx + 1, 0, moved);
+                              return { ...n, primaryLinks: next };
+                            })
+                          }
+                          className="flex h-6 w-5 shrink-0 items-center justify-center border border-stone-rule text-ink-muted hover:text-ink disabled:opacity-25"
+                        >
+                          <ArrowRight className="h-3 w-3" />
+                        </button>
                         <input
                           type="text"
                           value={link.label}
@@ -1933,6 +2094,146 @@ export default function AdminPageBuilder({
                       </div>
                     ))}
                   </div>
+                </div>
+
+                {/* Custom Action Buttons (Add / Edit / Color / Delete Freely) */}
+                <div className="space-y-2 border-t border-stone-rule pt-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold text-ink">
+                      Custom Navbar Buttons ({activeNavbar.actionButtons.length})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateNavbar((n) => ({
+                          ...n,
+                          actionButtons: [
+                            ...n.actionButtons,
+                            {
+                              id: `btn-${Math.random().toString(36).slice(2, 6)}`,
+                              label: 'Get Started',
+                              href: '/category/make-money-cpa',
+                              bgColor: '#FFFFFF',
+                              textColor: '#1D5F8A',
+                              icon: 'rocket_launch',
+                            },
+                          ],
+                        }))
+                      }
+                      className="inline-flex items-center gap-1 text-[10px] font-bold text-forest hover:underline"
+                    >
+                      <Plus className="h-3 w-3" />
+                      <span>Add Button</span>
+                    </button>
+                  </div>
+
+                  {activeNavbar.actionButtons.length === 0 ? (
+                    <p className="text-[11px] text-ink-muted">
+                      No extra button shown. Click &ldquo;Add Button&rdquo; above
+                      if you want to place a custom CTA pill in the navbar.
+                    </p>
+                  ) : (
+                    <div className="space-y-2.5">
+                      {activeNavbar.actionButtons.map((btn) => (
+                        <div
+                          key={btn.id}
+                          className="space-y-2 border border-stone-rule bg-limestone/40 p-2.5"
+                        >
+                          <div className="flex items-center gap-1.5">
+                            <input
+                              type="text"
+                              value={btn.label}
+                              onChange={(e) =>
+                                updateNavbar((n) => ({
+                                  ...n,
+                                  actionButtons: n.actionButtons.map((b) =>
+                                    b.id === btn.id
+                                      ? { ...b, label: e.target.value }
+                                      : b
+                                  ),
+                                }))
+                              }
+                              placeholder="Button text"
+                              className="w-1/2 border border-stone-rule bg-white px-2 py-1 text-[11px] font-semibold text-ink"
+                            />
+                            <input
+                              type="text"
+                              value={btn.href}
+                              onChange={(e) =>
+                                updateNavbar((n) => ({
+                                  ...n,
+                                  actionButtons: n.actionButtons.map((b) =>
+                                    b.id === btn.id
+                                      ? { ...b, href: e.target.value }
+                                      : b
+                                  ),
+                                }))
+                              }
+                              placeholder="https://... or /..."
+                              className="w-1/2 border border-stone-rule bg-white px-2 py-1 font-mono text-[10px] text-ink-muted"
+                            />
+                            <button
+                              type="button"
+                              aria-label="Remove button"
+                              onClick={() =>
+                                updateNavbar((n) => ({
+                                  ...n,
+                                  actionButtons: n.actionButtons.filter(
+                                    (b) => b.id !== btn.id
+                                  ),
+                                }))
+                              }
+                              className="flex h-6 w-6 shrink-0 items-center justify-center border border-stone-rule bg-white text-ink-muted hover:text-red-600"
+                            >
+                              <Trash2 className="h-3 w-3" />
+                            </button>
+                          </div>
+
+                          <div className="grid grid-cols-2 gap-2">
+                            <label className="flex items-center gap-1.5 text-[10px] font-semibold text-ink-muted">
+                              <input
+                                type="color"
+                                value={toColorPickerHex(btn.bgColor, '#FFFFFF')}
+                                onChange={(e) =>
+                                  updateNavbar((n) => ({
+                                    ...n,
+                                    actionButtons: n.actionButtons.map((b) =>
+                                      b.id === btn.id
+                                        ? { ...b, bgColor: e.target.value }
+                                        : b
+                                    ),
+                                  }))
+                                }
+                                className="h-6 w-6 cursor-pointer border border-stone-rule bg-white p-0.5"
+                              />
+                              <span>Bubble Color</span>
+                            </label>
+                            <label className="flex items-center gap-1.5 text-[10px] font-semibold text-ink-muted">
+                              <input
+                                type="color"
+                                value={toColorPickerHex(
+                                  btn.textColor,
+                                  '#1D5F8A'
+                                )}
+                                onChange={(e) =>
+                                  updateNavbar((n) => ({
+                                    ...n,
+                                    actionButtons: n.actionButtons.map((b) =>
+                                      b.id === btn.id
+                                        ? { ...b, textColor: e.target.value }
+                                        : b
+                                    ),
+                                  }))
+                                }
+                                className="h-6 w-6 cursor-pointer border border-stone-rule bg-white p-0.5"
+                              />
+                              <span>Text Color</span>
+                            </label>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
             )}
