@@ -1445,24 +1445,11 @@ export default function DynamicHomepageRenderer({
     );
   };
 
+  void siteConfig;
+  void lead;
+
   return (
     <div className="@container bg-white">
-      <div className="border-b border-stone-rule bg-white">
-        <div className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-2 px-5 py-2.5 text-[11px] text-ink-muted @md:px-6">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-mono font-semibold text-forest">
-              {siteConfig.issueLabel}
-            </span>
-            <span aria-hidden="true">·</span>
-            <span>{siteConfig.editionPeriod}</span>
-            <span aria-hidden="true">·</span>
-            <span>AI Automation, Best Hosting 2027 &amp; CPA Research</span>
-          </div>
-          <span className="font-mono tabular-nums">
-            Updated {lead.updatedDate}
-          </span>
-        </div>
-      </div>
 
       {visibleBlocks.length === 0 ? (
         <div className="mx-auto max-w-[1200px] px-6 py-16 text-center text-sm text-ink-muted">

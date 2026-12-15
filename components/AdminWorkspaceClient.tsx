@@ -10,14 +10,24 @@ import {
   KeyRound,
   LogOut,
   Plus,
+  Search,
   Trash2,
   Upload,
 } from 'lucide-react';
 import AdminPageBuilder from '@/components/AdminPageBuilder';
 import MaterialIcon from '@/components/MaterialIcon';
+import WpAdminAffiliateLinks from '@/components/WpAdminAffiliateLinks';
 import WpAdminBannersManager from '@/components/WpAdminBannersManager';
 import WpAdminMediaLibrary from '@/components/WpAdminMediaLibrary';
 import WpAdminPostsManager from '@/components/WpAdminPostsManager';
+import WpCommandPalette from '@/components/WpCommandPalette';
+import {
+  cloneDefaultAffiliateLinks,
+  loadStoredAffiliateLinks,
+  sanitizeAffiliateLinks,
+  saveStoredAffiliateLinks,
+  type AffiliateLinkItem,
+} from '@/lib/affiliate-links-schema';
 import {
   DEFAULT_GITHUB_SETTINGS,
   loadGitHubRepoSettings,
@@ -63,7 +73,9 @@ import {
 import {
   LOCAL_POSTS_STORAGE_KEY,
   cloneDefaultPosts,
+  createEmptyPost,
   sanitizePosts,
+  slugifyTitle,
   type EditorialPost,
 } from '@/lib/posts-schema';
 
@@ -81,6 +93,7 @@ type WpSection =
   | 'media'
   | 'builder'
   | 'banners'
+  | 'affiliates'
   | 'settings';
 
 const STATIC_ADMIN_KEY = 'iqtools_static_admin_v1';
@@ -124,6 +137,7 @@ const WP_SIDEBAR_ITEMS: { id: WpSection; label: string; icon: string }[] = [
   { id: 'media', label: 'Media Library', icon: 'photo_library' },
   { id: 'builder', label: 'Page Builder', icon: 'dashboard_customize' },
   { id: 'banners', label: 'Banners & Ads', icon: 'campaign' },
+  { id: 'affiliates', label: 'Affiliate Links', icon: 'link' },
   { id: 'settings', label: 'Settings', icon: 'settings' },
 ];
 
@@ -164,6 +178,27 @@ export default function AdminWorkspaceClient() {
   const importBackupRef = useRef<HTMLInputElement | null>(null);
   const [banners, setBanners] = useState<BannerSlotConfig[]>([]);
   const [deals, setDeals] = useState<DealOfferItem[]>(() => cloneDefaultDeals());
+  const [affiliateLinks, setAffiliateLinks] = useState<AffiliateLinkItem[]>(
+    () => cloneDefaultAffiliateLinks()
+  );
+  const [commandPaletteOpen, setCommandPaletteOpen] = useState(false);
+  const [quickDraftTitle, setQuickDraftTitle] = useState('');
+  const [quickDraftNotes, setQuickDraftNotes] = useState('');
+  const [quickDraftSavedId, setQuickDraftSavedId] = useState<string | null>(
+    null
+  );
+
+  useEffect(() => {
+    if (!token) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCommandPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [token]);
 
   // Benchmark quick-add form
   const [toolName, setToolName] = useState('');
@@ -230,6 +265,7 @@ export default function AdminWorkspaceClient() {
     setNavbarConfig(loadStoredNavbarConfig());
     setBanners(loadStoredBanners());
     setDeals(loadStoredDeals());
+    setAffiliateLinks(loadStoredAffiliateLinks());
     setGhSettings(loadGitHubRepoSettings());
 
     if (mode === 'static') {
@@ -466,6 +502,7 @@ export default function AdminWorkspaceClient() {
       navbarConfig,
       banners,
       deals,
+      affiliateLinks,
       blocks: layoutBlocks,
       posts,
       benchmarks,
@@ -494,6 +531,7 @@ export default function AdminWorkspaceClient() {
         navbarConfig?: unknown;
         banners?: unknown;
         deals?: unknown;
+        affiliateLinks?: unknown;
         blocks?: unknown;
         posts?: unknown;
       };
@@ -518,6 +556,13 @@ export default function AdminWorkspaceClient() {
         if (cleanDeals) {
           setDeals(cleanDeals);
           saveStoredDeals(cleanDeals);
+        }
+      }
+      if (parsed.affiliateLinks) {
+        const cleanLinks = sanitizeAffiliateLinks(parsed.affiliateLinks);
+        if (cleanLinks) {
+          setAffiliateLinks(cleanLinks);
+          saveStoredAffiliateLinks(cleanLinks);
         }
       }
       if (parsed.blocks) {
@@ -571,6 +616,7 @@ export default function AdminWorkspaceClient() {
       navbarConfig,
       banners,
       deals,
+      affiliateLinks,
       blocks: layoutBlocks,
       posts,
     };
@@ -759,6 +805,18 @@ export default function AdminWorkspaceClient() {
             <Plus className="h-3.5 w-3.5" aria-hidden="true" />
             <span>New Post</span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => setCommandPaletteOpen(true)}
+            className="hidden items-center gap-1.5 rounded border border-slate-600 bg-slate-800/80 px-2.5 py-1 text-[11px] text-slate-300 transition-colors hover:border-sky-jersey hover:text-white sm:inline-flex"
+          >
+            <Search className="h-3 w-3" aria-hidden="true" />
+            <span>Quick Jump</span>
+            <kbd className="rounded bg-slate-700 px-1 font-mono text-[9px] text-sky-light">
+              Ctrl+K
+            </kbd>
+          </button>
         </div>
 
         <div className="flex items-center gap-4">
@@ -916,8 +974,145 @@ export default function AdminWorkspaceClient() {
                   <ul className="space-y-1.5 text-xs text-ink-muted">
                     <li>• Organize AI Automation, Hosting 2027, and CPA blocks cleanly.</li>
                     <li>• Preview PC (1240px), Tablet (768px), and Mobile (390px) before publishing.</li>
-                    <li>• Export JSON backup from Settings whenever deploying updates to GitHub Pages.</li>
+                    <li>• Use 1-Click Publish to GitHub in Settings for $0 Cloudflare Pages auto-deploy.</li>
                   </ul>
+                </div>
+              </div>
+
+              {/* WordPress Quick Draft + Recent Activity Row */}
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+                {/* Classic WordPress Quick Draft */}
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const cleanTitle = quickDraftTitle.trim();
+                    if (!cleanTitle) return;
+                    const draft = createEmptyPost('AI & Automation');
+                    const slug = slugifyTitle(cleanTitle);
+                    const nextPost: EditorialPost = {
+                      ...draft,
+                      title: cleanTitle,
+                      slug,
+                      href: `/article?slug=${encodeURIComponent(slug)}`,
+                      excerpt:
+                        quickDraftNotes.trim() ||
+                        'Quick draft saved from IQTools WordPress Dashboard.',
+                      content: `## Draft Notes\n\n${
+                        quickDraftNotes.trim() || 'Expand this 2027 guide...'
+                      }`,
+                      status: 'draft',
+                    };
+                    const nextPosts = [nextPost, ...posts];
+                    setPosts(nextPosts);
+                    try {
+                      window.localStorage.setItem(
+                        LOCAL_POSTS_STORAGE_KEY,
+                        JSON.stringify(nextPosts)
+                      );
+                    } catch {
+                      // Ignore
+                    }
+                    setQuickDraftTitle('');
+                    setQuickDraftNotes('');
+                    setQuickDraftSavedId(nextPost.id);
+                  }}
+                  className="space-y-3 border border-stone-rule bg-white p-5"
+                >
+                  <div className="flex items-center justify-between border-b border-stone-rule pb-2.5">
+                    <h2 className="text-sm font-bold text-ink">Quick Draft</h2>
+                    <span className="text-[11px] text-ink-muted">
+                      Capture a 2027 post idea fast
+                    </span>
+                  </div>
+                  <input
+                    type="text"
+                    value={quickDraftTitle}
+                    onChange={(e) => setQuickDraftTitle(e.target.value)}
+                    placeholder="Title (e.g., How to Get Approved on OGAds in 2027)"
+                    className="w-full border border-stone-rule px-3 py-2 text-xs font-semibold text-ink"
+                    required
+                  />
+                  <textarea
+                    rows={3}
+                    value={quickDraftNotes}
+                    onChange={(e) => setQuickDraftNotes(e.target.value)}
+                    placeholder="Jot down quick outline notes or target CPA / hosting angle..."
+                    className="w-full resize-none border border-stone-rule px-3 py-2 text-xs text-ink"
+                  />
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <button
+                      type="submit"
+                      className="bg-sky-jersey-gradient px-4 py-1.5 text-xs font-bold text-white hover:opacity-95"
+                    >
+                      Save Draft
+                    </button>
+                    {quickDraftSavedId && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditPostIdFromBuilder(quickDraftSavedId);
+                          setSection('posts');
+                        }}
+                        className="text-xs font-bold text-forest hover:underline"
+                      >
+                        Draft saved! Open in Editor →
+                      </button>
+                    )}
+                  </div>
+                </form>
+
+                {/* Classic WordPress Activity Feed */}
+                <div className="space-y-3 border border-stone-rule bg-white p-5">
+                  <div className="flex items-center justify-between border-b border-stone-rule pb-2.5">
+                    <h2 className="text-sm font-bold text-ink">
+                      Recent Activity
+                    </h2>
+                    <button
+                      type="button"
+                      onClick={() => setSection('posts')}
+                      className="text-[11px] font-bold text-forest hover:underline"
+                    >
+                      View all posts
+                    </button>
+                  </div>
+                  <div className="divide-y divide-stone-rule">
+                    {posts
+                      .filter((p) => p.status !== 'trash')
+                      .slice(0, 5)
+                      .map((p) => (
+                        <div
+                          key={p.id}
+                          className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditPostIdFromBuilder(p.id);
+                                setSection('posts');
+                              }}
+                              className="line-clamp-1 text-left font-semibold text-ink hover:text-forest hover:underline"
+                            >
+                              {p.title}
+                            </button>
+                            <div className="text-[10px] text-ink-muted">
+                              {p.category} · {p.date}
+                            </div>
+                          </div>
+                          <span
+                            className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                              p.status === 'published'
+                                ? 'bg-sky-soft text-forest'
+                                : p.status === 'scheduled'
+                                  ? 'bg-amber-50 text-amber-700'
+                                  : 'bg-limestone text-ink-muted'
+                            }`}
+                          >
+                            {p.status}
+                          </span>
+                        </div>
+                      ))}
+                  </div>
                 </div>
               </div>
             </div>
@@ -964,6 +1159,13 @@ export default function AdminWorkspaceClient() {
               siteConfig={siteConfig}
               posts={posts}
               navbarConfig={navbarConfig}
+            />
+          )}
+
+          {section === 'affiliates' && (
+            <WpAdminAffiliateLinks
+              links={affiliateLinks}
+              onLinksChange={(next) => setAffiliateLinks(next)}
             />
           )}
 
@@ -1481,6 +1683,25 @@ export default function AdminWorkspaceClient() {
           )}
         </div>
       </div>
+
+      {/* WordPress Admin Ctrl+K Command Palette */}
+      <WpCommandPalette
+        isOpen={commandPaletteOpen}
+        posts={posts}
+        onClose={() => setCommandPaletteOpen(false)}
+        onExecute={(action) => {
+          if (action.type === 'navigate') {
+            setSection(action.section as WpSection);
+          } else if (action.type === 'edit-post') {
+            setEditPostIdFromBuilder(action.postId);
+            setSection('posts');
+          } else if (action.type === 'export-backup') {
+            handleExportBackup();
+          } else if (action.type === 'visit-site') {
+            window.open('/', '_blank', 'noopener,noreferrer');
+          }
+        }}
+      />
     </div>
   );
 }

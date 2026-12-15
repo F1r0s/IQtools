@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
@@ -10,8 +10,10 @@ import {
   Columns2,
   Eye,
   Bold,
+  CalendarClock,
   Flame,
   Heading2,
+  History,
   ImagePlus,
   Italic,
   Link2,
@@ -45,8 +47,10 @@ import {
   slugifyTitle,
   type ArticleFaqItem,
   type ArticleOfferCard,
+  type ArticleRevision,
   type EditorialPost,
   type PostCategory,
+  type PostStatus,
 } from '@/lib/posts-schema';
 
 interface WpAdminPostsManagerProps {
@@ -74,9 +78,18 @@ export default function WpAdminPostsManager({
 
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<string>('All');
-  const [statusFilter, setStatusFilter] = useState<
-    'all' | 'published' | 'draft'
-  >('all');
+  const [statusFilter, setStatusFilter] = useState<'all' | PostStatus>('all');
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [bulkAction, setBulkAction] = useState<string>('');
+  const [quickEditId, setQuickEditId] = useState<string | null>(null);
+  const [quickEditDraft, setQuickEditDraft] = useState<{
+    title: string;
+    slug: string;
+    category: PostCategory;
+    status: PostStatus;
+    scheduledDate: string;
+  } | null>(null);
+  const [showRevisions, setShowRevisions] = useState(false);
   const [editingPost, setEditingPost] = useState<EditorialPost | null>(null);
   const [viewMode, setViewMode] = useState<StudioViewMode>('split');
   const [previewDevice, setPreviewDevice] = useState<PreviewDevice>('desktop');
@@ -218,10 +231,41 @@ export default function WpAdminPostsManager({
       livePreviewPost.content.trim() ||
       `## Overview\n\n${livePreviewPost.excerpt.trim() || cleanTitle}`;
 
+    const previousPost = !isCreatingNew
+      ? posts.find((p) => p.id === livePreviewPost.id)
+      : undefined;
+
+    let nextRevisions: ArticleRevision[] | undefined = livePreviewPost.revisions;
+    if (
+      previousPost &&
+      (previousPost.title !== cleanTitle ||
+        previousPost.content !== cleanContent ||
+        previousPost.excerpt !== livePreviewPost.excerpt.trim())
+    ) {
+      const snapshot: ArticleRevision = {
+        savedAt: new Date().toLocaleString('en-US', {
+          month: 'short',
+          day: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        }),
+        title: previousPost.title,
+        excerpt: previousPost.excerpt,
+        content: previousPost.content,
+        verdict: previousPost.verdict,
+      };
+      nextRevisions = [snapshot, ...(previousPost.revisions ?? [])].slice(0, 5);
+    }
+
     const cleaned: EditorialPost = {
       ...livePreviewPost,
       title: cleanTitle,
       slug: cleanSlug,
+      revisions: nextRevisions,
+      scheduledDate:
+        livePreviewPost.status === 'scheduled'
+          ? livePreviewPost.scheduledDate?.trim() || '2027-01-01'
+          : undefined,
       excerpt: livePreviewPost.excerpt.trim(),
       content: cleanContent,
       verdict: livePreviewPost.verdict?.trim() || undefined,
@@ -256,16 +300,109 @@ export default function WpAdminPostsManager({
     closeEditor();
   }
 
-  function handleDeletePost(id: string, title: string) {
+  function handleMoveToTrash(id: string, title: string) {
+    const next = posts.map((p) =>
+      p.id === id ? { ...p, status: 'trash' as PostStatus } : p
+    );
+    if (editingPost?.id === id) closeEditor();
+    if (quickEditId === id) {
+      setQuickEditId(null);
+      setQuickEditDraft(null);
+    }
+    setSelectedIds((prev) => prev.filter((item) => item !== id));
+    persistPosts(next, `Moved "${title}" to Trash. You can restore it anytime.`);
+  }
+
+  function handleRestorePost(id: string, title: string) {
+    const next = posts.map((p) =>
+      p.id === id ? { ...p, status: 'draft' as PostStatus } : p
+    );
+    persistPosts(next, `Restored "${title}" to Drafts.`);
+  }
+
+  function handlePermanentDelete(id: string, title: string) {
     if (posts.length <= 1) {
-      setNotice('Keep at least 1 post so homepage sections have content.');
+      setNotice('Keep at least 1 post in the CMS.');
       return;
     }
     const next = posts.filter((p) => p.id !== id);
-    if (editingPost?.id === id) {
-      closeEditor();
+    setSelectedIds((prev) => prev.filter((item) => item !== id));
+    persistPosts(next, `Permanently deleted "${title}".`);
+  }
+
+  function handleEmptyTrash() {
+    const remaining = posts.filter((p) => p.status !== 'trash');
+    if (remaining.length === 0) {
+      setNotice('Cannot empty trash when all posts are in trash.');
+      return;
     }
-    persistPosts(next, `Deleted "${title}".`);
+    setSelectedIds([]);
+    persistPosts(remaining, 'Emptied Trash permanently.');
+  }
+
+  function handleApplyBulkAction() {
+    if (!bulkAction || selectedIds.length === 0) return;
+    const idSet = new Set(selectedIds);
+
+    if (bulkAction === 'delete-permanent') {
+      const remaining = posts.filter((p) => !idSet.has(p.id));
+      if (remaining.length === 0) {
+        setNotice('Keep at least 1 post in the CMS.');
+        return;
+      }
+      persistPosts(
+        remaining,
+        `Permanently deleted ${selectedIds.length} selected post(s).`
+      );
+    } else {
+      const targetStatus = bulkAction as PostStatus;
+      const next = posts.map((p) =>
+        idSet.has(p.id) ? { ...p, status: targetStatus } : p
+      );
+      persistPosts(
+        next,
+        `Updated ${selectedIds.length} selected post(s) to "${targetStatus}".`
+      );
+    }
+
+    setSelectedIds([]);
+    setBulkAction('');
+  }
+
+  function openQuickEdit(post: EditorialPost) {
+    setQuickEditId(post.id);
+    setQuickEditDraft({
+      title: post.title,
+      slug: post.slug,
+      category: post.category,
+      status: post.status,
+      scheduledDate: post.scheduledDate || '2027-01-01',
+    });
+  }
+
+  function saveQuickEdit(id: string) {
+    if (!quickEditDraft) return;
+    const cleanTitle = quickEditDraft.title.trim() || 'Untitled Post';
+    const cleanSlug = slugifyTitle(quickEditDraft.slug || cleanTitle);
+    const next = posts.map((p) =>
+      p.id === id
+        ? {
+            ...p,
+            title: cleanTitle,
+            slug: cleanSlug,
+            href: `/article?slug=${encodeURIComponent(cleanSlug)}`,
+            category: quickEditDraft.category,
+            status: quickEditDraft.status,
+            scheduledDate:
+              quickEditDraft.status === 'scheduled'
+                ? quickEditDraft.scheduledDate
+                : undefined,
+          }
+        : p
+    );
+    setQuickEditId(null);
+    setQuickEditDraft(null);
+    persistPosts(next, `Quick-updated "${cleanTitle}".`);
   }
 
   function handleToggleFlag(id: string, field: 'featured' | 'trending') {
@@ -464,15 +601,41 @@ export default function WpAdminPostsManager({
                       onChange={(e) =>
                         setEditingPost({
                           ...editingPost,
-                          status:
-                            e.target.value === 'draft' ? 'draft' : 'published',
+                          status: e.target.value as PostStatus,
                         })
                       }
                       className="w-full border border-stone-rule bg-white px-2.5 py-1.5 text-xs text-ink"
                     >
                       <option value="published">Published (Live)</option>
                       <option value="draft">Draft (Hidden)</option>
+                      <option value="scheduled">Scheduled (2027)</option>
+                      <option value="trash">Trash</option>
                     </select>
+                  </div>
+                </div>
+
+                {editingPost.status === 'scheduled' && (
+                  <div className="flex items-center gap-2 border border-sky-border/50 bg-sky-soft/45 px-3 py-2 text-xs">
+                    <CalendarClock className="h-4 w-4 shrink-0 text-forest" />
+                    <label className="font-bold text-ink">
+                      Target Publish Date:
+                    </label>
+                    <input
+                      type="date"
+                      value={editingPost.scheduledDate || '2027-01-01'}
+                      onChange={(e) =>
+                        setEditingPost({
+                          ...editingPost,
+                          scheduledDate: e.target.value,
+                        })
+                      }
+                      className="border border-stone-rule bg-white px-2 py-1 font-mono text-xs text-ink"
+                    />
+                  </div>
+                )}
+
+                <div className="hidden">
+                  <div>
                   </div>
                 </div>
 
@@ -693,6 +856,68 @@ export default function WpAdminPostsManager({
                   </div>
                 </div>
               </div>
+
+              {/* WordPress Revisions History (Rollback Earlier Edits) */}
+              {editingPost.revisions && editingPost.revisions.length > 0 && (
+                <div className="border-t border-stone-rule pt-3">
+                  <button
+                    type="button"
+                    onClick={() => setShowRevisions((prev) => !prev)}
+                    className="flex w-full items-center justify-between py-1 text-xs font-bold text-ink hover:text-forest"
+                  >
+                    <span className="inline-flex items-center gap-1.5">
+                      <History className="h-3.5 w-3.5 text-forest" />
+                      <span>
+                        Revisions History ({editingPost.revisions.length} saved)
+                      </span>
+                    </span>
+                    <ChevronDown
+                      className={`h-4 w-4 transition-transform ${
+                        showRevisions ? 'rotate-180' : ''
+                      }`}
+                    />
+                  </button>
+
+                  {showRevisions && (
+                    <div className="mt-2 divide-y divide-stone-rule border border-stone-rule bg-limestone/40">
+                      {editingPost.revisions.map((rev, idx) => (
+                        <div
+                          key={idx}
+                          className="flex items-center justify-between gap-2 px-3 py-2 text-[11px]"
+                        >
+                          <div className="min-w-0">
+                            <div className="truncate font-semibold text-ink">
+                              {rev.title}
+                            </div>
+                            <div className="font-mono text-[10px] text-ink-muted">
+                              Saved {rev.savedAt}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingPost({
+                                ...editingPost,
+                                title: rev.title,
+                                excerpt: rev.excerpt,
+                                content: rev.content,
+                                verdict: rev.verdict,
+                                readTime: estimateReadTime(rev.content),
+                              });
+                              setNotice(
+                                `Restored revision from ${rev.savedAt}. Click Save Changes to apply.`
+                              );
+                            }}
+                            className="shrink-0 border border-forest bg-white px-2.5 py-1 text-[10px] font-bold text-forest hover:bg-sky-soft"
+                          >
+                            Restore
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Google Top-3 SEO & Live Search Snippet Preview */}
               <ArticleSeoAssistant
@@ -1101,12 +1326,17 @@ export default function WpAdminPostsManager({
   }
 
   // Clean WordPress All Posts List View
+  const activeCount = posts.filter((p) => p.status !== 'trash').length;
   const publishedCount = posts.filter((p) => p.status === 'published').length;
   const draftCount = posts.filter((p) => p.status === 'draft').length;
+  const scheduledCount = posts.filter((p) => p.status === 'scheduled').length;
+  const trashCount = posts.filter((p) => p.status === 'trash').length;
 
   const filteredPosts = posts.filter((post) => {
     const matchesStatus =
-      statusFilter === 'all' || post.status === statusFilter;
+      statusFilter === 'all'
+        ? post.status !== 'trash'
+        : post.status === statusFilter;
     const matchesCategory =
       categoryFilter === 'All' || post.category === categoryFilter;
     const q = searchQuery.trim().toLowerCase();
@@ -1117,6 +1347,10 @@ export default function WpAdminPostsManager({
       post.tag.toLowerCase().includes(q);
     return matchesStatus && matchesCategory && matchesQuery;
   });
+
+  const allFilteredSelected =
+    filteredPosts.length > 0 &&
+    filteredPosts.every((p) => selectedIds.includes(p.id));
 
   return (
     <div className="space-y-4">
@@ -1136,9 +1370,11 @@ export default function WpAdminPostsManager({
         <div className="flex flex-wrap items-center gap-4 text-xs">
           {(
             [
-              { id: 'all', label: `All (${posts.length})` },
+              { id: 'all', label: `All (${activeCount})` },
               { id: 'published', label: `Published (${publishedCount})` },
               { id: 'draft', label: `Drafts (${draftCount})` },
+              { id: 'scheduled', label: `Scheduled (${scheduledCount})` },
+              { id: 'trash', label: `Trash (${trashCount})` },
             ] as const
           ).map((tab) => (
             <button
@@ -1173,9 +1409,46 @@ export default function WpAdminPostsManager({
         </div>
       )}
 
-      {/* Search & Category Filter */}
+      {/* WordPress Bulk Actions, Category Filter & Search */}
       <div className="flex flex-wrap items-center justify-between gap-3 border border-stone-rule bg-white px-4 py-3">
         <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1">
+            <select
+              aria-label="Bulk actions"
+              value={bulkAction}
+              onChange={(e) => setBulkAction(e.target.value)}
+              className="border border-stone-rule bg-white px-2.5 py-1.5 text-xs font-medium text-ink"
+            >
+              <option value="">Bulk Actions</option>
+              <option value="published">Set Published</option>
+              <option value="draft">Move to Draft</option>
+              <option value="scheduled">Mark Scheduled</option>
+              {statusFilter !== 'trash' ? (
+                <option value="trash">Move to Trash</option>
+              ) : (
+                <option value="delete-permanent">Delete Permanently</option>
+              )}
+            </select>
+            <button
+              type="button"
+              disabled={!bulkAction || selectedIds.length === 0}
+              onClick={handleApplyBulkAction}
+              className="border border-stone-rule bg-limestone px-2.5 py-1.5 text-xs font-semibold text-ink hover:border-forest hover:text-forest disabled:opacity-40"
+            >
+              Apply{selectedIds.length > 0 ? ` (${selectedIds.length})` : ''}
+            </button>
+          </div>
+
+          {statusFilter === 'trash' && trashCount > 0 && (
+            <button
+              type="button"
+              onClick={handleEmptyTrash}
+              className="border border-red-200 bg-red-50 px-2.5 py-1.5 text-xs font-semibold text-red-700 hover:bg-red-100"
+            >
+              Empty Trash ({trashCount})
+            </button>
+          )}
+
           <select
             aria-label="Filter posts by category"
             value={categoryFilter}
@@ -1220,7 +1493,22 @@ export default function WpAdminPostsManager({
         <table className="w-full border-collapse text-left text-xs">
           <thead>
             <tr className="border-b border-stone-rule bg-limestone text-[11px] font-bold uppercase tracking-wider text-ink-muted">
-              <th className="px-4 py-3">Article</th>
+              <th className="w-9 px-3 py-3">
+                <input
+                  type="checkbox"
+                  aria-label="Select all posts"
+                  checked={allFilteredSelected}
+                  onChange={(e) => {
+                    if (e.target.checked) {
+                      setSelectedIds(filteredPosts.map((p) => p.id));
+                    } else {
+                      setSelectedIds([]);
+                    }
+                  }}
+                  className="h-3.5 w-3.5 accent-forest"
+                />
+              </th>
+              <th className="px-3 py-3">Article</th>
               <th className="px-3 py-3">Category</th>
               <th className="px-3 py-3">Highlights</th>
               <th className="px-3 py-3">Status</th>
@@ -1239,11 +1527,30 @@ export default function WpAdminPostsManager({
               </tr>
             ) : (
               filteredPosts.map((post) => (
+                <Fragment key={post.id}>
                 <tr
-                  key={post.id}
-                  className="align-middle transition-colors hover:bg-sky-soft/35"
+                  className={`align-middle transition-colors hover:bg-sky-soft/35 ${
+                    selectedIds.includes(post.id) ? 'bg-sky-soft/50' : ''
+                  }`}
                 >
-                  <td className="px-4 py-3.5">
+                  <td className="w-9 px-3 py-3.5">
+                    <input
+                      type="checkbox"
+                      aria-label={`Select ${post.title}`}
+                      checked={selectedIds.includes(post.id)}
+                      onChange={(e) => {
+                        if (e.target.checked) {
+                          setSelectedIds((prev) => [...prev, post.id]);
+                        } else {
+                          setSelectedIds((prev) =>
+                            prev.filter((id) => id !== post.id)
+                          );
+                        }
+                      }}
+                      className="h-3.5 w-3.5 accent-forest"
+                    />
+                  </td>
+                  <td className="px-3 py-3.5">
                     <div className="flex items-center gap-3.5">
                       <img
                         src={post.imageUrl}
@@ -1312,45 +1619,208 @@ export default function WpAdminPostsManager({
                     </div>
                   </td>
                   <td className="whitespace-nowrap px-3 py-3.5">
-                    <span
-                      className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
-                        post.status === 'published'
-                          ? 'bg-sky-soft text-forest'
-                          : 'bg-limestone text-ink-muted'
-                      }`}
-                    >
-                      {post.status}
-                    </span>
-                  </td>
-                  <td className="whitespace-nowrap px-4 py-3.5 text-right">
-                    <div className="inline-flex items-center gap-1.5">
-                      <button
-                        type="button"
-                        onClick={() => openEditor(post, false, 'preview')}
-                        className="inline-flex items-center gap-1 border border-stone-rule bg-white px-2.5 py-1.5 text-xs font-semibold text-ink hover:border-forest hover:text-forest"
+                    <div className="flex flex-col items-start gap-0.5">
+                      <span
+                        className={`inline-block rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                          post.status === 'published'
+                            ? 'bg-sky-soft text-forest'
+                            : post.status === 'scheduled'
+                              ? 'bg-amber-50 text-amber-700'
+                              : post.status === 'trash'
+                                ? 'bg-red-50 text-red-700'
+                                : 'bg-limestone text-ink-muted'
+                        }`}
                       >
-                        <Eye className="h-3.5 w-3.5" />
-                        <span>Preview</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => openEditor(post, false, 'split')}
-                        className="inline-flex items-center gap-1 border border-forest bg-forest px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-forest-hover"
-                      >
-                        <Pencil className="h-3.5 w-3.5" />
-                        <span>Edit</span>
-                      </button>
-                      <button
-                        type="button"
-                        aria-label={`Delete ${post.title}`}
-                        onClick={() => handleDeletePost(post.id, post.title)}
-                        className="flex h-7 w-7 items-center justify-center border border-stone-rule bg-white text-ink-muted hover:border-ink hover:text-ink"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                        {post.status}
+                      </span>
+                      {post.status === 'scheduled' && post.scheduledDate && (
+                        <span className="font-mono text-[10px] text-ink-muted">
+                          {post.scheduledDate}
+                        </span>
+                      )}
                     </div>
                   </td>
+                  <td className="whitespace-nowrap px-4 py-3.5 text-right">
+                    {post.status === 'trash' ? (
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => handleRestorePost(post.id, post.title)}
+                          className="border border-forest bg-white px-2.5 py-1 text-xs font-semibold text-forest hover:bg-sky-soft"
+                        >
+                          Restore
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handlePermanentDelete(post.id, post.title)
+                          }
+                          className="border border-red-200 bg-red-50 px-2.5 py-1 text-xs font-semibold text-red-700 hover:bg-red-100"
+                        >
+                          Delete Forever
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="inline-flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openQuickEdit(post)}
+                          className="border border-stone-rule bg-white px-2 py-1.5 text-xs font-semibold text-ink-muted hover:border-forest hover:text-forest"
+                        >
+                          Quick Edit
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openEditor(post, false, 'preview')}
+                          className="inline-flex items-center gap-1 border border-stone-rule bg-white px-2.5 py-1.5 text-xs font-semibold text-ink hover:border-forest hover:text-forest"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                          <span>Preview</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openEditor(post, false, 'split')}
+                          className="inline-flex items-center gap-1 border border-forest bg-forest px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-forest-hover"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          <span>Edit</span>
+                        </button>
+                        <button
+                          type="button"
+                          aria-label={`Move ${post.title} to Trash`}
+                          onClick={() => handleMoveToTrash(post.id, post.title)}
+                          className="flex h-7 w-7 items-center justify-center border border-stone-rule bg-white text-ink-muted hover:border-red-300 hover:text-red-600"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    )}
+                  </td>
                 </tr>
+
+                {/* WordPress Inline Quick Edit Row */}
+                {quickEditId === post.id && quickEditDraft && (
+                  <tr className="bg-sky-soft/45">
+                    <td colSpan={6} className="px-4 py-4">
+                      <div className="space-y-3 border border-sky-border/50 bg-white p-4">
+                        <div className="text-xs font-bold uppercase tracking-wider text-forest">
+                          Quick Edit
+                        </div>
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                          <div className="space-y-1 sm:col-span-2">
+                            <label className="block text-[11px] font-bold text-ink">
+                              Title
+                            </label>
+                            <input
+                              type="text"
+                              value={quickEditDraft.title}
+                              onChange={(e) =>
+                                setQuickEditDraft({
+                                  ...quickEditDraft,
+                                  title: e.target.value,
+                                })
+                              }
+                              className="w-full border border-stone-rule px-2.5 py-1.5 text-xs font-semibold text-ink"
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="block text-[11px] font-bold text-ink">
+                              Category
+                            </label>
+                            <select
+                              value={quickEditDraft.category}
+                              onChange={(e) =>
+                                setQuickEditDraft({
+                                  ...quickEditDraft,
+                                  category: e.target.value as PostCategory,
+                                })
+                              }
+                              className="w-full border border-stone-rule bg-white px-2 py-1.5 text-xs text-ink"
+                            >
+                              {POST_CATEGORIES.map((cat) => (
+                                <option key={cat} value={cat}>
+                                  {cat}
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                          <div className="space-y-1">
+                            <label className="block text-[11px] font-bold text-ink">
+                              Status
+                            </label>
+                            <select
+                              value={quickEditDraft.status}
+                              onChange={(e) =>
+                                setQuickEditDraft({
+                                  ...quickEditDraft,
+                                  status: e.target.value as PostStatus,
+                                })
+                              }
+                              className="w-full border border-stone-rule bg-white px-2 py-1.5 text-xs text-ink"
+                            >
+                              <option value="published">Published</option>
+                              <option value="draft">Draft</option>
+                              <option value="scheduled">Scheduled</option>
+                            </select>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span className="font-mono text-[11px] text-ink-muted">
+                              Slug:
+                            </span>
+                            <input
+                              type="text"
+                              value={quickEditDraft.slug}
+                              onChange={(e) =>
+                                setQuickEditDraft({
+                                  ...quickEditDraft,
+                                  slug: slugifyTitle(e.target.value),
+                                })
+                              }
+                              className="w-60 border border-stone-rule px-2 py-1 font-mono text-[11px] text-ink"
+                            />
+                            {quickEditDraft.status === 'scheduled' && (
+                              <input
+                                type="date"
+                                value={quickEditDraft.scheduledDate}
+                                onChange={(e) =>
+                                  setQuickEditDraft({
+                                    ...quickEditDraft,
+                                    scheduledDate: e.target.value,
+                                  })
+                                }
+                                className="border border-stone-rule px-2 py-1 font-mono text-[11px] text-ink"
+                              />
+                            )}
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setQuickEditId(null);
+                                setQuickEditDraft(null);
+                              }}
+                              className="border border-stone-rule bg-white px-3 py-1.5 text-xs font-semibold text-ink hover:bg-limestone"
+                            >
+                              Cancel
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => saveQuickEdit(post.id)}
+                              className="bg-sky-jersey-gradient px-4 py-1.5 text-xs font-bold text-white hover:opacity-95"
+                            >
+                              Update
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                  </tr>
+                )}
+                </Fragment>
               ))
             )}
           </tbody>

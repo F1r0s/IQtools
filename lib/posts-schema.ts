@@ -9,6 +9,16 @@ export interface ArticleFaqItem {
   answer: string;
 }
 
+export type PostStatus = 'published' | 'draft' | 'scheduled' | 'trash';
+
+export interface ArticleRevision {
+  savedAt: string;
+  title: string;
+  excerpt: string;
+  content: string;
+  verdict?: string;
+}
+
 export interface ArticleOfferCard {
   name: string;
   badge: string;
@@ -50,9 +60,11 @@ export interface EditorialPost {
   authorColor?: string;
   titleSize?: 'sm' | 'md' | 'lg' | 'xl';
   excerptSize?: 'sm' | 'md' | 'lg' | 'xl';
+  scheduledDate?: string;
+  revisions?: ArticleRevision[];
   featured?: boolean;
   trending?: boolean;
-  status: 'published' | 'draft';
+  status: PostStatus;
 }
 
 export const LOCAL_POSTS_STORAGE_KEY = 'iqtools_posts_v1';
@@ -683,6 +695,7 @@ export function cloneDefaultPosts(): EditorialPost[] {
     pros: post.pros ? [...post.pros] : undefined,
     cons: post.cons ? [...post.cons] : undefined,
     faqs: post.faqs ? post.faqs.map((f) => ({ ...f })) : undefined,
+    revisions: post.revisions ? post.revisions.map((r) => ({ ...r })) : undefined,
   }));
 }
 
@@ -966,9 +979,40 @@ export function sanitizePosts(input: unknown): EditorialPost[] | null {
         raw.excerptSize === 'xl'
           ? raw.excerptSize
           : undefined,
+      scheduledDate:
+        typeof raw.scheduledDate === 'string' && raw.scheduledDate.trim()
+          ? raw.scheduledDate.trim().slice(0, 32)
+          : undefined,
+      revisions: Array.isArray(raw.revisions)
+        ? raw.revisions
+            .filter(
+              (r): r is ArticleRevision =>
+                Boolean(
+                  r &&
+                    typeof r === 'object' &&
+                    typeof r.savedAt === 'string' &&
+                    typeof r.title === 'string' &&
+                    typeof r.content === 'string'
+                )
+            )
+            .slice(0, 5)
+            .map((r) => ({
+              savedAt: r.savedAt.slice(0, 40),
+              title: r.title.slice(0, 180),
+              excerpt: typeof r.excerpt === 'string' ? r.excerpt.slice(0, 320) : '',
+              content: r.content.slice(0, 20000),
+              verdict:
+                typeof r.verdict === 'string' ? r.verdict.slice(0, 500) : undefined,
+            }))
+        : undefined,
       featured: Boolean(raw.featured),
       trending: Boolean(raw.trending),
-      status: raw.status === 'draft' ? 'draft' : 'published',
+      status:
+        raw.status === 'draft' ||
+        raw.status === 'scheduled' ||
+        raw.status === 'trash'
+          ? raw.status
+          : 'published',
     });
   }
 
