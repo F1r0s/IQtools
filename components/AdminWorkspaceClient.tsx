@@ -5,6 +5,7 @@ import Link from 'next/link';
 import {
   ArrowUpRight,
   Check,
+  CloudUpload,
   Download,
   KeyRound,
   LogOut,
@@ -15,7 +16,15 @@ import {
 import AdminPageBuilder from '@/components/AdminPageBuilder';
 import MaterialIcon from '@/components/MaterialIcon';
 import WpAdminBannersManager from '@/components/WpAdminBannersManager';
+import WpAdminMediaLibrary from '@/components/WpAdminMediaLibrary';
 import WpAdminPostsManager from '@/components/WpAdminPostsManager';
+import {
+  DEFAULT_GITHUB_SETTINGS,
+  loadGitHubRepoSettings,
+  publishContentToGitHub,
+  saveGitHubRepoSettings,
+  type GitHubRepoSettings,
+} from '@/lib/github-publish';
 import {
   COMMERCIAL_INDEX_BENCHMARKS,
   LEAD_EVALUATION,
@@ -69,6 +78,7 @@ type AuthMode =
 type WpSection =
   | 'dashboard'
   | 'posts'
+  | 'media'
   | 'builder'
   | 'banners'
   | 'settings';
@@ -111,6 +121,7 @@ function loadLocalPosts(): EditorialPost[] {
 const WP_SIDEBAR_ITEMS: { id: WpSection; label: string; icon: string }[] = [
   { id: 'dashboard', label: 'Dashboard', icon: 'dashboard' },
   { id: 'posts', label: 'Posts', icon: 'article' },
+  { id: 'media', label: 'Media Library', icon: 'photo_library' },
   { id: 'builder', label: 'Page Builder', icon: 'dashboard_customize' },
   { id: 'banners', label: 'Banners & Ads', icon: 'campaign' },
   { id: 'settings', label: 'Settings', icon: 'settings' },
@@ -165,8 +176,18 @@ export default function AdminWorkspaceClient() {
   const [isAffiliatePartner, setIsAffiliatePartner] = useState(true);
   const [bmNotice, setBmNotice] = useState<string | null>(null);
 
-  // Settings notice
+  // Settings & GitHub 1-Click Publish state (token kept strictly in React memory)
   const [settingsNotice, setSettingsNotice] = useState<string | null>(null);
+  const [ghSettings, setGhSettings] = useState<GitHubRepoSettings>(
+    DEFAULT_GITHUB_SETTINGS
+  );
+  const [ghToken, setGhToken] = useState('');
+  const [ghBusy, setGhBusy] = useState(false);
+  const [ghResult, setGhResult] = useState<{
+    ok: boolean;
+    message: string;
+    commitUrl?: string;
+  } | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -209,6 +230,7 @@ export default function AdminWorkspaceClient() {
     setNavbarConfig(loadStoredNavbarConfig());
     setBanners(loadStoredBanners());
     setDeals(loadStoredDeals());
+    setGhSettings(loadGitHubRepoSettings());
 
     if (mode === 'static') {
       setLayoutBlocks(loadLocalBlocks());
@@ -533,6 +555,45 @@ export default function AdminWorkspaceClient() {
       saveStoredDeals(next);
       return next;
     });
+  }
+
+  async function handlePublishToGitHub(
+    event: React.FormEvent<HTMLFormElement>
+  ) {
+    event.preventDefault();
+    setGhBusy(true);
+    setGhResult(null);
+    saveGitHubRepoSettings(ghSettings);
+
+    const bundle = {
+      publishedAt: new Date().toISOString(),
+      siteConfig,
+      navbarConfig,
+      banners,
+      deals,
+      blocks: layoutBlocks,
+      posts,
+    };
+
+    const res = await publishContentToGitHub({
+      ...ghSettings,
+      token: ghToken,
+      content: bundle,
+    });
+
+    if (res.ok) {
+      setGhResult({
+        ok: true,
+        message: `Committed (${res.commitSha}) to GitHub! Cloudflare Pages / Vercel will auto-deploy shortly.`,
+        commitUrl: res.commitUrl,
+      });
+    } else {
+      setGhResult({
+        ok: false,
+        message: res.error,
+      });
+    }
+    setGhBusy(false);
   }
 
   if (authMode === 'loading') {
@@ -871,6 +932,8 @@ export default function AdminWorkspaceClient() {
             />
           )}
 
+          {section === 'media' && <WpAdminMediaLibrary posts={posts} />}
+
           {section === 'builder' && (
             <AdminPageBuilder
               token={token}
@@ -1153,6 +1216,141 @@ export default function AdminWorkspaceClient() {
                   <span>Import JSON Backup</span>
                 </button>
               </div>
+
+              {/* Velocity-Style 1-Click Publish to GitHub (Cloudflare Auto-Deploy) */}
+              <form
+                onSubmit={handlePublishToGitHub}
+                className="overflow-hidden border border-sky-border/50 bg-white"
+              >
+                <div className="bg-sky-jersey-gradient px-4 py-3 text-white">
+                  <div className="flex items-center gap-2">
+                    <CloudUpload className="h-4 w-4" aria-hidden="true" />
+                    <h3 className="text-sm font-bold">
+                      1-Click Publish to GitHub (Cloudflare Auto-Deploy)
+                    </h3>
+                  </div>
+                  <p className="mt-0.5 text-[11px] text-white/90">
+                    Commits your Posts, Deals, Navbar, Banners &amp; Layout directly
+                    to GitHub for $0 zero-database publishing.
+                  </p>
+                </div>
+
+                <div className="space-y-3 p-4">
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="space-y-1">
+                      <label className="block text-[11px] font-bold text-ink">
+                        GitHub Owner / Username
+                      </label>
+                      <input
+                        type="text"
+                        value={ghSettings.owner}
+                        onChange={(e) =>
+                          setGhSettings({ ...ghSettings, owner: e.target.value })
+                        }
+                        placeholder="e.g., F1R0S"
+                        className="w-full border border-stone-rule px-2.5 py-1.5 font-mono text-xs text-ink"
+                        required
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block text-[11px] font-bold text-ink">
+                        Repository Name
+                      </label>
+                      <input
+                        type="text"
+                        value={ghSettings.repo}
+                        onChange={(e) =>
+                          setGhSettings({ ...ghSettings, repo: e.target.value })
+                        }
+                        placeholder="IQtools"
+                        className="w-full border border-stone-rule px-2.5 py-1.5 font-mono text-xs text-ink"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="space-y-1">
+                      <label className="block text-[11px] font-bold text-ink">
+                        Branch
+                      </label>
+                      <input
+                        type="text"
+                        value={ghSettings.branch}
+                        onChange={(e) =>
+                          setGhSettings({ ...ghSettings, branch: e.target.value })
+                        }
+                        placeholder="main"
+                        className="w-full border border-stone-rule px-2.5 py-1.5 font-mono text-xs text-ink"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block text-[11px] font-bold text-ink">
+                        Target JSON File Path
+                      </label>
+                      <input
+                        type="text"
+                        value={ghSettings.filePath}
+                        onChange={(e) =>
+                          setGhSettings({
+                            ...ghSettings,
+                            filePath: e.target.value,
+                          })
+                        }
+                        placeholder="data/iqtools-content.json"
+                        className="w-full border border-stone-rule px-2.5 py-1.5 font-mono text-xs text-ink"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="block text-[11px] font-bold text-ink">
+                      GitHub Personal Access Token (Memory-Only · Never Saved)
+                    </label>
+                    <input
+                      type="password"
+                      value={ghToken}
+                      onChange={(e) => setGhToken(e.target.value)}
+                      placeholder="github_pat_... (Fine-Grained token with Contents: Read & Write)"
+                      className="w-full border border-stone-rule px-2.5 py-1.5 font-mono text-xs text-ink"
+                      required
+                    />
+                  </div>
+
+                  {ghResult && (
+                    <div
+                      className={`border px-3 py-2 text-xs font-semibold ${
+                        ghResult.ok
+                          ? 'border-forest bg-sky-soft text-forest'
+                          : 'border-red-200 bg-red-50 text-red-700'
+                      }`}
+                    >
+                      <span>{ghResult.message}</span>
+                      {ghResult.commitUrl && (
+                        <a
+                          href={ghResult.commitUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="ml-2 underline"
+                        >
+                          View Commit ↗
+                        </a>
+                      )}
+                    </div>
+                  )}
+
+                  <button
+                    type="submit"
+                    disabled={ghBusy}
+                    className="inline-flex items-center gap-2 bg-sky-jersey-gradient px-4 py-2 text-xs font-bold text-white hover:opacity-95 disabled:opacity-60"
+                  >
+                    <CloudUpload className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>
+                      {ghBusy ? 'Committing to GitHub...' : 'Publish Live to GitHub'}
+                    </span>
+                  </button>
+                </div>
+              </form>
 
               {/* Lifehacker Deals & Top 2027 Offers Quick Manager */}
               <div className="space-y-3 border-t border-stone-rule pt-5">

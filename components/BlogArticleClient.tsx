@@ -38,6 +38,7 @@ interface ParsedSection {
   blocks: (
     | { type: 'paragraph'; text: string }
     | { type: 'list'; items: string[] }
+    | { type: 'image'; alt: string; src: string }
   )[];
 }
 
@@ -85,6 +86,25 @@ function parseArticleMarkdown(raw: string): ParsedSection[] {
       continue;
     }
 
+    const imageMatch = line.match(/^!\[([^\]]*)\]\(([^)]+)\)$/);
+    if (imageMatch) {
+      const src = imageMatch[2].trim();
+      if (
+        src.startsWith('https://') ||
+        src.startsWith('http://') ||
+        src.startsWith('/') ||
+        src.startsWith('data:image/')
+      ) {
+        flushList();
+        current.blocks.push({
+          type: 'image',
+          alt: imageMatch[1].trim() || 'Article screenshot',
+          src,
+        });
+        continue;
+      }
+    }
+
     if (line.startsWith('- ') || line.startsWith('* ')) {
       listBuffer.push(line.slice(2).trim());
       continue;
@@ -100,6 +120,71 @@ function parseArticleMarkdown(raw: string): ParsedSection[] {
   }
 
   return sections;
+}
+
+function renderRichInline(
+  text: string,
+  isPreview: boolean
+): React.ReactNode[] {
+  const tokenRegex =
+    /(\*\*[^*]+\*\*|\*[^*]+\*|\[[^\]]+\]\((?:https?:\/\/|\/)[^)]+\))/g;
+  const parts = text.split(tokenRegex);
+
+  return parts.map((part, idx) => {
+    if (part.startsWith('**') && part.endsWith('**') && part.length > 4) {
+      return (
+        <strong key={idx} className="font-bold text-ink">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith('*') && part.endsWith('*') && part.length > 2) {
+      return (
+        <em key={idx} className="italic">
+          {part.slice(1, -1)}
+        </em>
+      );
+    }
+    const linkMatch = part.match(/^\[([^\]]+)\]\(([^)]+)\)$/);
+    if (linkMatch) {
+      const label = linkMatch[1];
+      const href = linkMatch[2];
+      const isExt = href.startsWith('http://') || href.startsWith('https://');
+      if (isPreview) {
+        return (
+          <span
+            key={idx}
+            className="font-semibold text-forest underline underline-offset-4"
+          >
+            {label}
+          </span>
+        );
+      }
+      if (isExt) {
+        return (
+          <a
+            key={idx}
+            href={href}
+            target="_blank"
+            rel="sponsored noopener noreferrer"
+            className="font-semibold text-forest underline underline-offset-4 hover:text-forest-hover"
+          >
+            {label}
+          </a>
+        );
+      }
+      return (
+        <Link
+          key={idx}
+          href={href}
+          className="font-semibold text-forest underline underline-offset-4 hover:text-forest-hover"
+        >
+          {label}
+        </Link>
+      );
+    }
+    return <span key={idx}>{part}</span>;
+  });
 }
 
 function ArticleReaderView({
@@ -503,12 +588,28 @@ function ArticleReaderView({
                   )}
 
                   {section.blocks.map((blk, idx) =>
-                    blk.type === 'paragraph' ? (
+                    blk.type === 'image' ? (
+                      <figure
+                        key={idx}
+                        className="overflow-hidden border border-stone-rule bg-sky-soft/40"
+                      >
+                        <img
+                          src={blk.src}
+                          alt={blk.alt}
+                          className="max-h-[460px] w-full object-cover"
+                        />
+                        {blk.alt && blk.alt !== 'Article screenshot' && (
+                          <figcaption className="border-t border-stone-rule bg-limestone/60 px-3.5 py-2 text-xs italic text-ink-muted">
+                            {blk.alt}
+                          </figcaption>
+                        )}
+                      </figure>
+                    ) : blk.type === 'paragraph' ? (
                       <p
                         key={idx}
                         className="text-sm leading-[1.8] text-ink @sm:text-base"
                       >
-                        {blk.text}
+                        {renderRichInline(blk.text, isPreview)}
                       </p>
                     ) : (
                       <ul
@@ -517,7 +618,7 @@ function ArticleReaderView({
                       >
                         {blk.items.map((item, li) => (
                           <li key={li} className="list-disc">
-                            {item}
+                            {renderRichInline(item, isPreview)}
                           </li>
                         ))}
                       </ul>
