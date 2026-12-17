@@ -65,12 +65,20 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   const articleRoutes: MetadataRoute.Sitemap = DEFAULT_EDITORIAL_POSTS.filter(
     (p) => p.status === 'published'
-  ).map((post) => ({
-    url: `${baseUrl}/blog/${post.slug}`,
-    lastModified: now,
-    changeFrequency: 'weekly',
-    priority: 0.85,
-  }));
+  ).map((post) => {
+    const resolvedImage = post.imageUrl.startsWith('http')
+      ? post.imageUrl
+      : post.imageUrl.startsWith('/')
+        ? `${baseUrl}${post.imageUrl}`
+        : null;
+    return {
+      url: `${baseUrl}/blog/${post.slug}`,
+      lastModified: now,
+      changeFrequency: 'weekly',
+      priority: 0.85,
+      ...(resolvedImage ? { images: [resolvedImage] } : {}),
+    };
+  });
 
   return [...coreRoutes, ...categoryRoutes, ...articleRoutes];
 }

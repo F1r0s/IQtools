@@ -184,3 +184,122 @@ export async function publishContentToGitHub(
     };
   }
 }
+
+export interface GitHubImagePublishPayload {
+  owner: string;
+  repo: string;
+  branch: string;
+  token: string;
+  seoFilename: string;
+  dataUrl: string;
+  commitMessage?: string;
+}
+
+export async function publishImageToGitHub(
+  payload: GitHubImagePublishPayload
+): Promise<
+  | { ok: true; publicPath: string; commitUrl: string; commitSha: string }
+  | { ok: false; error: string }
+> {
+  const owner = payload.owner.trim();
+  const repo = payload.repo.trim();
+  const branch = payload.branch.trim() || 'main';
+  const token = payload.token.trim();
+  const safeFilename = payload.seoFilename
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9.-]/g, '-');
+
+  if (!owner || !repo) {
+    return {
+      ok: false,
+      error: 'Enter your GitHub Owner & Repo in Settings (or below) first.',
+    };
+  }
+  if (!token) {
+    return {
+      ok: false,
+      error: 'Enter your GitHub Fine-Grained Token (Contents: Read & Write).',
+    };
+  }
+  if (!payload.dataUrl.startsWith('data:image/')) {
+    return {
+      ok: false,
+      error: 'Only uploaded images can be pushed to /public/media/.',
+    };
+  }
+
+  const base64Content = payload.dataUrl.split(',')[1];
+  if (!base64Content) {
+    return { ok: false, error: 'Invalid image data.' };
+  }
+
+  const filePath = `public/media/${safeFilename}`;
+  const endpoint = `https://api.github.com/repos/${encodeURIComponent(
+    owner
+  )}/${encodeURIComponent(repo)}/contents/${filePath
+    .split('/')
+    .map((s) => encodeURIComponent(s))
+    .join('/')}`;
+
+  const headers: Record<string, string> = {
+    Accept: 'application/vnd.github+json',
+    Authorization: `Bearer ${token}`,
+    'X-GitHub-Api-Version': '2022-11-28',
+  };
+
+  try {
+    let existingSha: string | undefined;
+    const checkRes = await fetch(
+      `${endpoint}?ref=${encodeURIComponent(branch)}`,
+      { headers, cache: 'no-store' }
+    );
+    if (checkRes.ok) {
+      const existingData = (await checkRes.json()) as { sha?: string };
+      existingSha = existingData.sha;
+    }
+
+    const putRes = await fetch(endpoint, {
+      method: 'PUT',
+      headers: {
+        ...headers,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        message:
+          payload.commitMessage || `chore(media): add SEO image ${safeFilename}`,
+        content: base64Content,
+        branch,
+        ...(existingSha ? { sha: existingSha } : {}),
+      }),
+    });
+
+    const resData = (await putRes.json().catch(() => ({}))) as {
+      message?: string;
+      commit?: { sha?: string; html_url?: string };
+    };
+
+    if (!putRes.ok) {
+      return {
+        ok: false,
+        error:
+          resData.message ||
+          `GitHub image upload failed (${putRes.status}). Check token permissions.`,
+      };
+    }
+
+    return {
+      ok: true,
+      publicPath: `/media/${safeFilename}`,
+      commitSha: resData.commit?.sha?.slice(0, 7) || 'committed',
+      commitUrl:
+        resData.commit?.html_url ||
+        `https://github.com/${owner}/${repo}/commits/${branch}`,
+    };
+  } catch {
+    return {
+      ok: false,
+      error: 'Network error while uploading image to GitHub.',
+    };
+  }
+}

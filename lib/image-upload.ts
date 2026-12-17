@@ -1,8 +1,15 @@
-export async function readAndCompressImageFile(
+export interface OptimizedImageResult {
+  dataUrl: string;
+  width: number;
+  height: number;
+  mimeType: string;
+}
+
+export async function readAndOptimizeImageWithMeta(
   file: File,
   maxWidth = 1200,
-  quality = 0.82
-): Promise<string> {
+  quality = 0.84
+): Promise<OptimizedImageResult> {
   if (!file.type.startsWith('image/')) {
     throw new Error('Please choose a valid image file (PNG, JPG, WebP, or GIF).');
   }
@@ -24,15 +31,19 @@ export async function readAndCompressImageFile(
     reader.readAsDataURL(file);
   });
 
-  // Preserve animated GIFs or SVGs as-is if compact
   if (
     (file.type === 'image/gif' || file.type === 'image/svg+xml') &&
     rawDataUrl.length < 400_000
   ) {
-    return rawDataUrl;
+    return {
+      dataUrl: rawDataUrl,
+      width: 0,
+      height: 0,
+      mimeType: file.type,
+    };
   }
 
-  return new Promise<string>((resolve) => {
+  return new Promise<OptimizedImageResult>((resolve) => {
     const img = new window.Image();
     img.onload = () => {
       const ratio = img.width > maxWidth ? maxWidth / img.width : 1;
@@ -44,19 +55,67 @@ export async function readAndCompressImageFile(
       canvas.height = targetHeight;
       const ctx = canvas.getContext('2d');
       if (!ctx) {
-        resolve(rawDataUrl);
+        resolve({
+          dataUrl: rawDataUrl,
+          width: img.width,
+          height: img.height,
+          mimeType: file.type,
+        });
         return;
       }
 
       ctx.drawImage(img, 0, 0, targetWidth, targetHeight);
+
       try {
-        const compressed = canvas.toDataURL('image/jpeg', quality);
-        resolve(compressed.length < rawDataUrl.length ? compressed : rawDataUrl);
+        const webpUrl = canvas.toDataURL('image/webp', quality);
+        if (webpUrl.startsWith('data:image/webp')) {
+          const useWebp =
+            file.type !== 'image/webp' || webpUrl.length <= rawDataUrl.length;
+          resolve({
+            dataUrl: useWebp ? webpUrl : rawDataUrl,
+            width: targetWidth,
+            height: targetHeight,
+            mimeType: 'image/webp',
+          });
+          return;
+        }
       } catch {
-        resolve(rawDataUrl);
+        // Fallback to JPEG if WebP export is unavailable
+      }
+
+      try {
+        const jpegUrl = canvas.toDataURL('image/jpeg', quality);
+        resolve({
+          dataUrl: jpegUrl.length < rawDataUrl.length ? jpegUrl : rawDataUrl,
+          width: targetWidth,
+          height: targetHeight,
+          mimeType: 'image/jpeg',
+        });
+      } catch {
+        resolve({
+          dataUrl: rawDataUrl,
+          width: img.width,
+          height: img.height,
+          mimeType: file.type,
+        });
       }
     };
-    img.onerror = () => resolve(rawDataUrl);
+    img.onerror = () =>
+      resolve({
+        dataUrl: rawDataUrl,
+        width: 0,
+        height: 0,
+        mimeType: file.type,
+      });
     img.src = rawDataUrl;
   });
+}
+
+export async function readAndCompressImageFile(
+  file: File,
+  maxWidth = 1200,
+  quality = 0.84
+): Promise<string> {
+  const result = await readAndOptimizeImageWithMeta(file, maxWidth, quality);
+  return result.dataUrl;
 }

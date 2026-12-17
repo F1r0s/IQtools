@@ -436,7 +436,7 @@ function ArticleReaderView({
           <div className="aspect-[16/9] max-h-[500px] w-full overflow-hidden">
             <img
               src={post.imageUrl}
-              alt={post.title}
+              alt={post.imageAlt || post.title}
               className="h-full w-full object-cover"
             />
           </div>

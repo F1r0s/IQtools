@@ -36,8 +36,8 @@ import ViewportPreviewFrame, {
   type PreviewDevice,
 } from '@/components/ViewportPreviewFrame';
 import WpAdminMediaLibrary from '@/components/WpAdminMediaLibrary';
-import { readAndCompressImageFile } from '@/lib/image-upload';
-import { addMediaItem } from '@/lib/media-library-schema';
+import { readAndOptimizeImageWithMeta } from '@/lib/image-upload';
+import { addMediaItem, toSeoImageFilename } from '@/lib/media-library-schema';
 import {
   LOCAL_POSTS_STORAGE_KEY,
   POST_CATEGORIES,
@@ -163,12 +163,20 @@ export default function WpAdminPostsManager({
     setUploadError(null);
 
     try {
-      const dataUrl = await readAndCompressImageFile(file);
-      addMediaItem(
-        file.name.replace(/\.[^/.]+$/, '') || editingPost.title.slice(0, 40),
-        dataUrl
-      );
-      setEditingPost({ ...editingPost, imageUrl: dataUrl });
+      const optimized = await readAndOptimizeImageWithMeta(file, 1200, 0.84);
+      const cleanName =
+        file.name.replace(/\.[^/.]+$/, '') || editingPost.title.slice(0, 40);
+      addMediaItem(cleanName, optimized.dataUrl, {
+        seoFilename: toSeoImageFilename(cleanName, optimized.mimeType),
+        altText: editingPost.imageAlt || editingPost.title.slice(0, 120),
+        width: optimized.width,
+        height: optimized.height,
+      });
+      setEditingPost({
+        ...editingPost,
+        imageUrl: optimized.dataUrl,
+        imageAlt: editingPost.imageAlt || cleanName.replace(/[-_]+/g, ' '),
+      });
     } catch (err) {
       setUploadError(
         err instanceof Error ? err.message : 'Unable to upload image.'
@@ -654,8 +662,8 @@ export default function WpAdminPostsManager({
                 </div>
               </div>
 
-              {/* Featured Photo Upload */}
-              <div className="space-y-2 border-t border-stone-rule pt-4">
+              {/* Featured Photo Upload + SEO Image Alt Text */}
+              <div className="space-y-2.5 border-t border-stone-rule pt-4">
                 <label className="block text-xs font-bold text-ink">
                   Article Cover Photo
                 </label>
@@ -712,6 +720,21 @@ export default function WpAdminPostsManager({
                       <p className="text-[11px] text-red-600">{uploadError}</p>
                     )}
                   </div>
+                </div>
+
+                <div className="space-y-1">
+                  <label className="block text-[11px] font-bold text-ink">
+                    Cover Image SEO Alt Text (Google Images)
+                  </label>
+                  <input
+                    type="text"
+                    value={editingPost.imageAlt ?? ''}
+                    onChange={(e) =>
+                      setEditingPost({ ...editingPost, imageAlt: e.target.value })
+                    }
+                    placeholder="Describe the cover image naturally for Google Images..."
+                    className="w-full border border-stone-rule bg-white px-2.5 py-1.5 text-xs text-ink"
+                  />
                 </div>
               </div>
 
@@ -1310,10 +1333,20 @@ export default function WpAdminPostsManager({
                 posts={posts}
                 pickerMode
                 onSelectImage={(item) => {
+                  const chosenUrl = item.publicPath || item.dataUrl;
                   if (mediaPickerTarget === 'cover') {
-                    setEditingPost({ ...editingPost, imageUrl: item.dataUrl });
+                    setEditingPost({
+                      ...editingPost,
+                      imageUrl: chosenUrl,
+                      imageAlt:
+                        item.altText ||
+                        editingPost.imageAlt ||
+                        editingPost.title,
+                    });
                   } else {
-                    appendContentSnippet(`![${item.name}](${item.dataUrl})`);
+                    appendContentSnippet(
+                      `![${item.altText || item.name}](${chosenUrl})`
+                    );
                   }
                   setMediaPickerTarget(null);
                 }}
