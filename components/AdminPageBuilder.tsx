@@ -49,6 +49,7 @@ import {
   CATEGORY_OPTIONS,
   GOOGLE_ICON_OPTIONS,
   HEADER_BG_PRESETS,
+  HOMEPAGE_RECIPES,
   LAYOUT_PRESETS,
   LOCAL_LAYOUT_STORAGE_KEY,
   STYLE_THEME_PRESETS,
@@ -233,9 +234,31 @@ export default function AdminPageBuilder({
     setPageOverrides(loadPageOverrides());
   }, []);
 
+  useEffect(() => {
+    setBlocks((prev) => {
+      const prevSig = prev.map((b) => `${b.id}:${b.layout}`).join('|');
+      const nextSig = initialBlocks.map((b) => `${b.id}:${b.layout}`).join('|');
+      return prevSig === nextSig ? prev : initialBlocks;
+    });
+  }, [initialBlocks]);
+
   const activeNavbar = navbarConfig ?? localNavbar;
-  const selectedBlock =
-    blocks.find((b) => b.id === selectedBlockId) ?? blocks[0] ?? null;
+    const selectedBlock =
+      blocks.find((b) => b.id === selectedBlockId) ?? blocks[0] ?? null;
+
+    const currentLayoutSig = blocks.map((b) => b.layout).join(',');
+    const activeRecipeId =
+      HOMEPAGE_RECIPES.find(
+        (r) => r.blocks.map((b) => b.layout).join(',') === currentLayoutSig
+      )?.id ?? null;
+
+    function pushUndoSnapshot(snapshot: HomepageBlock[]) {
+
+  const currentLayoutSig = blocks.map((b) => b.layout).join(',');
+  const activeRecipeId =
+    HOMEPAGE_RECIPES.find(
+      (r) => r.blocks.map((b) => b.layout).join(',') === currentLayoutSig
+    )?.id ?? null;
 
   function pushUndoSnapshot(snapshot: HomepageBlock[]) {
     setUndoStack((prev) => [
@@ -350,11 +373,28 @@ export default function AdminPageBuilder({
     setBlocks(nextBlocks);
     setSelectedBlockId(nextBlocks[0]?.id ?? null);
     setActivePage('home');
-    setShowRecipes(false);
-    setHasUnsavedChanges(true);
-    setStatusMessage(
-      'Applied page layout preset! Click Publish to save or Undo to revert.'
-    );
+
+    if (storageMode === 'static') {
+      try {
+        window.localStorage.setItem(
+          LOCAL_LAYOUT_STORAGE_KEY,
+          JSON.stringify(nextBlocks)
+        );
+      } catch {
+        // Ignore storage quota errors
+      }
+      onBlocksSaved(nextBlocks);
+      setHasUnsavedChanges(false);
+      setStatusMessage(
+        'Layout applied live! Switch between recipes anytime or click Undo to revert.'
+      );
+    } else {
+      onBlocksSaved(nextBlocks);
+      setHasUnsavedChanges(true);
+      setStatusMessage(
+        'Layout applied in preview! Click Publish to save to server or Undo to revert.'
+      );
+    }
   }
 
   function handleAddBlock(layout: BlockLayoutTemplate) {
@@ -1467,6 +1507,7 @@ export default function AdminPageBuilder({
                     {showRecipes && (
                       <div className="mt-2.5">
                         <RecipeBlueprintPicker
+                          activeRecipeId={activeRecipeId}
                           onSelectRecipe={handleApplyRecipe}
                         />
                       </div>

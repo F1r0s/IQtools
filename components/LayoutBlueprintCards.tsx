@@ -251,46 +251,63 @@ export function SectionLayoutBlueprintGrid({
 }
 
 export function RecipeBlueprintPicker({
+  activeRecipeId = null,
   onSelectRecipe,
 }: {
+  activeRecipeId?: HomepageRecipe['id'] | null;
   onSelectRecipe: (recipeId: HomepageRecipe['id']) => void;
 }) {
   return (
     <div className="space-y-2">
-      {HOMEPAGE_RECIPES.map((recipe) => (
-        <motion.button
-          key={recipe.id}
-          type="button"
-          whileHover={{ x: 2 }}
-          whileTap={{ scale: 0.99 }}
-          transition={{ duration: 0.15 }}
-          onClick={() => onSelectRecipe(recipe.id)}
-          className="group flex w-full flex-col gap-2 border border-stone-rule bg-white p-2.5 text-left transition-colors hover:border-forest hover:bg-sky-soft/50"
-        >
-          <div className="flex w-full items-center justify-between gap-2">
-            <span className="text-xs font-bold text-ink group-hover:text-forest">
-              {recipe.name}
-            </span>
-            <span className="rounded-full bg-sky-soft px-2 py-0.5 font-mono text-[9px] font-bold text-forest">
-              {recipe.badge}
-            </span>
-          </div>
+      {HOMEPAGE_RECIPES.map((recipe) => {
+        const isActive = activeRecipeId === recipe.id;
+        return (
+          <motion.button
+            key={recipe.id}
+            type="button"
+            whileHover={{ x: 2 }}
+            whileTap={{ scale: 0.99 }}
+            transition={{ duration: 0.15 }}
+            onClick={() => onSelectRecipe(recipe.id)}
+            className={`group flex w-full flex-col gap-2 border p-2.5 text-left transition-colors ${
+              isActive
+                ? 'border-forest bg-sky-soft/80 ring-1 ring-forest'
+                : 'border-stone-rule bg-white hover:border-forest hover:bg-sky-soft/50'
+            }`}
+          >
+            <div className="flex w-full items-center justify-between gap-2">
+              <span className="text-xs font-bold text-ink group-hover:text-forest">
+                {recipe.name}
+              </span>
+              <span
+                className={`rounded-full px-2 py-0.5 font-mono text-[9px] font-bold ${
+                  isActive
+                    ? 'bg-forest text-white'
+                    : 'bg-sky-soft text-forest'
+                }`}
+              >
+                {isActive ? 'Active' : recipe.badge}
+              </span>
+            </div>
 
-          <div className="w-full rounded-[2px] border border-stone-rule/70 bg-limestone/40 p-1">
-            {recipe.id === 'compact-sidebar' ? (
-              <MiniWireframe layout="sidebar-feed" active />
-            ) : recipe.id === 'bento-magazine' ? (
-              <MiniWireframe layout="bento-grid" active />
-            ) : (
-              <MiniWireframe layout="top-stories-hero" active />
-            )}
-          </div>
+            <div className="w-full rounded-[2px] border border-stone-rule/70 bg-limestone/40 p-1">
+              {recipe.id === 'compact-sidebar' ? (
+                <MiniWireframe layout="sidebar-feed" active />
+              ) : recipe.id === 'bento-magazine' ? (
+                <MiniWireframe layout="bento-grid" active />
+              ) : recipe.id === 'creator-grid' ? (
+                <MiniWireframe layout="three-column-grid" active />
+              ) : (
+                <MiniWireframe layout="top-stories-hero" active />
+              )}
+            </div>
 
-          <p className="text-[10px] leading-snug text-ink-muted">
-            {recipe.description}
-          </p>
-        </motion.button>
-      ))}
+            <p className="text-[10px] leading-snug text-ink-muted">
+              {recipe.description}
+            </p>
+          </motion.button>
+        );
+      })}
     </div>
   );
 }

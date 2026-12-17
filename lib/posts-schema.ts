@@ -2,7 +2,15 @@ export type PostCategory =
   | 'AI & Automation'
   | 'Best Hosting in 2027'
   | 'Make Money & CPA Networks'
-  | 'Guides & How-Tos';
+  | 'Guides & How-Tos'
+  | 'SaaS & Tech Reviews'
+  | 'Digital Marketing & SEO'
+  | 'Finance & Side Hustles'
+  | 'News & Trends';
+  | 'SaaS & Tech Reviews'
+  | 'Digital Marketing & SEO'
+  | 'Finance & Side Hustles'
+  | 'News & Trends';
 
 export interface ArticleFaqItem {
   question: string;
@@ -73,7 +81,17 @@ export const POST_CATEGORIES: PostCategory[] = [
   'AI & Automation',
   'Best Hosting in 2027',
   'Make Money & CPA Networks',
+  'SaaS & Tech Reviews',
+  'Digital Marketing & SEO',
+  'Finance & Side Hustles',
   'Guides & How-Tos',
+  'News & Trends',
+];
+  'SaaS & Tech Reviews',
+  'Digital Marketing & SEO',
+  'Finance & Side Hustles',
+  'Guides & How-Tos',
+  'News & Trends',
 ];
 
 export function slugifyTitle(input: string): string {
@@ -121,35 +139,121 @@ export const CATEGORY_HUBS: CategoryHubMeta[] = [
     icon: 'payments',
   },
   {
-    slug: 'guides',
-    category: 'Guides & How-Tos',
-    title: '2027 SEO, GEO & Publisher Growth Guides',
-    description:
-      'Actionable playbooks for ranking comparison sites in Google Search and AI Overviews while maximizing affiliate and AdSense RPM.',
-    icon: 'auto_awesome',
-  },
-];
+      slug: 'saas-reviews',
+      category: 'SaaS & Tech Reviews',
+      title: 'SaaS & Tech Reviews',
+      description:
+        'Hands-on software reviews, pricing breakdowns, and head-to-head tool comparisons.',
+      icon: 'reviews',
+    },
+    {
+      slug: 'digital-marketing',
+      category: 'Digital Marketing & SEO',
+      title: 'Digital Marketing & SEO',
+      description:
+        'Organic traffic strategies, Google search optimization, and conversion funnels.',
+      icon: 'campaign',
+    },
+    {
+      slug: 'finance-side-hustles',
+      category: 'Finance & Side Hustles',
+      title: 'Finance & Side Hustles',
+      description:
+        'Practical online income models, fintech tools, and creator monetization guides.',
+      icon: 'account_balance_wallet',
+    },
+    {
+      slug: 'guides',
+      {
+          slug: 'saas-reviews',
+          category: 'SaaS & Tech Reviews',
+          title: 'SaaS & Tech Reviews',
+          description:
+            'Hands-on software reviews, pricing breakdowns, and head-to-head tool comparisons.',
+          icon: 'reviews',
+        },
+        {
+          slug: 'digital-marketing',
+          category: 'Digital Marketing & SEO',
+          title: 'Digital Marketing & SEO',
+          description:
+            'Organic traffic strategies, Google search optimization, and conversion funnels.',
+          icon: 'campaign',
+        },
+        {
+          slug: 'finance-side-hustles',
+          category: 'Finance & Side Hustles',
+          title: 'Finance & Side Hustles',
+          description:
+            'Practical online income models, fintech tools, and creator monetization guides.',
+          icon: 'account_balance_wallet',
+        },
+        {
+          slug: 'guides',
+          category: 'Guides & How-Tos',
+          title: 'SEO, GEO & Publisher Growth Guides',
+          description:
+            'Actionable playbooks for ranking comparison content in Google Search and AI Overviews while maximizing affiliate and AdSense RPM.',
+          icon: 'auto_awesome',
+        },
+        {
+          slug: 'news-trends',
+          category: 'News & Trends',
+          title: 'Tech, AI & Industry News',
+          description:
+            'Fast-moving updates across AI tools, cloud infrastructure, and affiliate networks.',
+          icon: 'newspaper',
+        },
+      ];
 
-export function getCategoryHubBySlug(slug: string): CategoryHubMeta | undefined {
-  return CATEGORY_HUBS.find((item) => item.slug === slug);
-}
+      export function getCategoryHubBySlug(slug: string): CategoryHubMeta | undefined {
+        return CATEGORY_HUBS.find((item) => item.slug === slug);
+      }
 
-export function getCategoryHref(category: string): string {
-  const lower = category.toLowerCase();
-  if (lower.includes('ai') || lower.includes('automation')) {
+      export function getCategoryHref(category: string): string {
+        const lower = category.toLowerCase();
+        if (lower.includes('ai') || lower.includes('automation')) {
+          return '/category/ai-automation';
+        }
+        if (lower.includes('host')) {
+          return '/category/best-hosting-2027';
+        }
+        if (lower.includes('money') || lower.includes('cpa')) {
+          return '/category/make-money-cpa';
+        }
+        if (lower.includes('saas') || lower.includes('review')) {
+          return '/category/saas-reviews';
+        }
+        if (lower.includes('marketing') || lower.includes('seo')) {
+          return '/category/digital-marketing';
+        }
+        if (lower.includes('finance') || lower.includes('hustle')) {
+          return '/category/finance-side-hustles';
+        }
+        if (lower.includes('news') || lower.includes('trend')) {
+          return '/category/news-trends';
+        }
+        if (lower.includes('guide') || lower.includes('how')) {
+          return '/category/guides';
+        }
+        return '/category/ai-automation';
+      }
+      return '/category/saas-reviews';
+    }
+    if (lower.includes('marketing') || lower.includes('seo')) {
+      return '/category/digital-marketing';
+    }
+    if (lower.includes('finance') || lower.includes('hustle')) {
+      return '/category/finance-side-hustles';
+    }
+    if (lower.includes('news') || lower.includes('trend')) {
+      return '/category/news-trends';
+    }
+    if (lower.includes('guide') || lower.includes('how')) {
+      return '/category/guides';
+    }
     return '/category/ai-automation';
   }
-  if (lower.includes('host')) {
-    return '/category/best-hosting-2027';
-  }
-  if (lower.includes('money') || lower.includes('cpa')) {
-    return '/category/make-money-cpa';
-  }
-  if (lower.includes('guide') || lower.includes('how')) {
-    return '/category/guides';
-  }
-  return '/category/ai-automation';
-}
 
 export function getArticleHref(
   post: Pick<EditorialPost, 'id' | 'slug'>
@@ -706,10 +810,19 @@ export function createEmptyPost(
   const title = 'New 2027 IQTools Guide Title';
   const slug = `${slugifyTitle(title)}-${id.slice(-4)}`;
   const tagMap: Record<PostCategory, string> = {
-    'AI & Automation': 'AI AUTOMATION',
-    'Best Hosting in 2027': 'HOSTING 2027',
-    'Make Money & CPA Networks': 'CPA NETWORKS',
-    'Guides & How-Tos': '2027 GUIDE',
+      'AI & Automation': 'AI AUTOMATION',
+      'Best Hosting in 2027': 'HOSTING',
+      'Make Money & CPA Networks': 'CPA NETWORKS',
+      'Guides & How-Tos': 'GUIDE',
+      'SaaS & Tech Reviews': 'SAAS REVIEW',
+      'Digital Marketing & SEO': 'MARKETING & SEO',
+      'Finance & Side Hustles': 'SIDE HUSTLES',
+      'News & Trends': 'NEWS',
+    };
+    'SaaS & Tech Reviews': 'SAAS REVIEW',
+    'Digital Marketing & SEO': 'MARKETING & SEO',
+    'Finance & Side Hustles': 'SIDE HUSTLES',
+    'News & Trends': 'NEWS',
   };
 
   const excerpt =

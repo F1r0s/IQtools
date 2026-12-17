@@ -27,6 +27,17 @@ export type BlockTargetCategory =
   | 'AI & Automation'
   | 'Best Hosting in 2027'
   | 'Make Money & CPA Networks'
+  | 'SaaS & Tech Reviews'
+  | 'Digital Marketing & SEO'
+  | 'Finance & Side Hustles'
+  | 'Guides & How-Tos'
+  | 'News & Trends'
+  | 'Latest 2027 Guides'
+  | 'All';
+  | 'Digital Marketing & SEO'
+  | 'Finance & Side Hustles'
+  | 'Guides & How-Tos'
+  | 'News & Trends'
   | 'Latest 2027 Guides'
   | 'All';
 
@@ -61,11 +72,28 @@ export const MAN_CITY_SKY_GRADIENT =
   'linear-gradient(135deg, #3898EC 0%, #6CABDD 54%, #8ECAF0 100%)';
 
 export const CATEGORY_OPTIONS: BlockTargetCategory[] = [
+  'All',
   'AI & Automation',
   'Best Hosting in 2027',
   'Make Money & CPA Networks',
+  'SaaS & Tech Reviews',
+  'Digital Marketing & SEO',
+  'Finance & Side Hustles',
+  'Guides & How-Tos',
+  'News & Trends',
   'Latest 2027 Guides',
-  'All',
+];
+  'Digital Marketing & SEO',
+  'Finance & Side Hustles',
+  'Guides & How-Tos',
+  'News & Trends',
+  'Latest 2027 Guides',
+];
+  'Digital Marketing & SEO',
+  'Finance & Side Hustles',
+  'Guides & How-Tos',
+  'News & Trends',
+  'Latest 2027 Guides',
 ];
 
 export const LAYOUT_PRESETS: {
@@ -419,7 +447,7 @@ export const DEFAULT_HOMEPAGE_BLOCKS: HomepageBlock[] = [
 ];
 
 export interface HomepageRecipe {
-  id: 'compact-sidebar' | 'bento-magazine' | 'full-broadsheet';
+  id: 'compact-sidebar' | 'bento-magazine' | 'creator-grid' | 'full-broadsheet';
   name: string;
   badge: string;
   description: string;
@@ -429,41 +457,22 @@ export interface HomepageRecipe {
 export const HOMEPAGE_RECIPES: HomepageRecipe[] = [
   {
     id: 'compact-sidebar',
-    name: 'Clean Blog + Sticky Sidebar',
-    badge: 'Recommended',
+    name: 'Sticky Sidebar + Blog Feed',
+    badge: 'Authority Blog',
     description:
-      'Half the scroll height: Hero + interactive Tabbed Feed with Sticky Sidebar + Deals + Newsletter.',
+      'Starts right away with interactive Category Tabs + Article Feed on the left and a Sticky Top Picks Sidebar on the right.',
     blocks: [
-      {
-        id: 'block-top-stories',
-        layout: 'top-stories-hero',
-        title: 'Top Stories',
-        subtitle: 'Latest',
-        category: 'Latest 2027 Guides',
-        icon: 'auto_awesome',
-        alignment: 'split',
-        spacing: 'standard',
-        visible: true,
-        anchor: 'top',
-        styles: {
-          headerBg: 'transparent',
-          containerBg: '#FFFFFF',
-          titleColor: '#0F172A',
-          bodyColor: '#475569',
-          accentColor: '#3898EC',
-        },
-      },
       {
         id: 'block-sidebar-feed',
         layout: 'sidebar-feed',
-        title: 'Explore Guides by Topic',
-        subtitle: 'Top Picks & Highlights',
+        title: 'Latest Guides & Reviews',
+        subtitle: 'Top Picks',
         category: 'All',
         icon: 'view_sidebar',
         alignment: 'split',
         spacing: 'standard',
         visible: true,
-        anchor: 'explore',
+        anchor: 'top',
         styles: {
           headerBg: 'transparent',
           containerBg: '#FFFFFF',
@@ -516,16 +525,16 @@ export const HOMEPAGE_RECIPES: HomepageRecipe[] = [
   {
     id: 'bento-magazine',
     name: 'Modern Bento Magazine',
-    badge: 'Balanced',
+    badge: 'Visual Bento',
     description:
-      'Top Stories + Asymmetric Bento Grid + Compact 2-Column List + Deals + Mission Box.',
+      'Starts immediately with an Asymmetric Bento 2+2 Grid + Compact 2-Column List + Mission Trust Box.',
     blocks: [
       {
-        id: 'block-top-stories',
-        layout: 'top-stories-hero',
-        title: 'Top Stories',
-        subtitle: 'Latest',
-        category: 'Latest 2027 Guides',
+        id: 'block-bento-top',
+        layout: 'bento-grid',
+        title: 'Featured Guides',
+        subtitle: 'Top AI, Hosting & CPA stories.',
+        category: 'All',
         icon: 'auto_awesome',
         alignment: 'split',
         spacing: 'standard',
@@ -540,28 +549,9 @@ export const HOMEPAGE_RECIPES: HomepageRecipe[] = [
         },
       },
       {
-        id: 'block-bento-ai',
-        layout: 'bento-grid',
-        title: 'AI & Automation',
-        subtitle: 'Workflow engines, AI agents, and cost-per-run breakdowns.',
-        category: 'AI & Automation',
-        icon: 'smart_toy',
-        alignment: 'split',
-        spacing: 'standard',
-        visible: true,
-        anchor: 'ai-automation',
-        styles: {
-          headerBg: 'transparent',
-          containerBg: '#FFFFFF',
-          titleColor: '#0F172A',
-          bodyColor: '#475569',
-          accentColor: '#3898EC',
-        },
-      },
-      {
         id: 'block-compact-hosting',
         layout: 'compact-list',
-        title: 'Best Hosting',
+        title: 'Best Hosting & Cloud',
         subtitle: 'Speed tests, Core Web Vitals, and transparent renewal audits.',
         category: 'Best Hosting in 2027',
         icon: 'dns',
@@ -638,11 +628,97 @@ export const HOMEPAGE_RECIPES: HomepageRecipe[] = [
     ],
   },
   {
+    id: 'creator-grid',
+    name: 'Minimalist 3-Column Grid',
+    badge: 'Clean Grid',
+    description:
+      'Clean 3-Column Card Grid right at the top for fast visual scanning, paired with Deals & Newsletter.',
+    blocks: [
+      {
+        id: 'block-grid-top',
+        layout: 'three-column-grid',
+        title: 'Featured Articles',
+        subtitle: 'Hand-picked guides across AI, Hosting & CPA.',
+        category: 'All',
+        icon: 'auto_awesome',
+        alignment: 'split',
+        spacing: 'standard',
+        visible: true,
+        anchor: 'top',
+        styles: {
+          headerBg: 'transparent',
+          containerBg: '#FFFFFF',
+          titleColor: '#0F172A',
+          bodyColor: '#475569',
+          accentColor: '#3898EC',
+        },
+      },
+      {
+        id: 'block-compact-all',
+        layout: 'compact-list',
+        title: 'More Guides',
+        subtitle: 'Quick reads and tool breakdowns.',
+        category: 'AI & Automation',
+        icon: 'smart_toy',
+        alignment: 'split',
+        spacing: 'compact',
+        visible: true,
+        anchor: 'more-guides',
+        styles: {
+          headerBg: 'transparent',
+          containerBg: '#FFFFFF',
+          titleColor: '#0F172A',
+          bodyColor: '#475569',
+          accentColor: '#3898EC',
+        },
+      },
+      {
+        id: 'block-deals',
+        layout: 'deals-strip',
+        title: 'Deals & Top Offers',
+        subtitle: 'Verified hosting promos, AI tool savings, and weekly CPA picks.',
+        category: 'All',
+        icon: 'local_offer',
+        alignment: 'split',
+        spacing: 'standard',
+        visible: true,
+        anchor: 'deals',
+        styles: {
+          headerBg: 'transparent',
+          containerBg: '#F7FBFE',
+          titleColor: '#0F172A',
+          bodyColor: '#475569',
+          accentColor: '#3898EC',
+        },
+      },
+      {
+        id: 'block-newsletter',
+        layout: 'newsletter-banner',
+        title: 'Get the IQTools Brief every week',
+        subtitle:
+          'Fresh AI automation blueprints, real hosting speed tests, and verified CPA payout reports.',
+        category: 'All',
+        icon: 'mail',
+        alignment: 'center',
+        spacing: 'standard',
+        visible: true,
+        anchor: 'newsletter',
+        styles: {
+          headerBg: MAN_CITY_SKY_GRADIENT,
+          containerBg: '#FFFFFF',
+          titleColor: '#FFFFFF',
+          bodyColor: '#F0F8FF',
+          accentColor: '#3898EC',
+        },
+      },
+    ],
+  },
+  {
     id: 'full-broadsheet',
     name: 'Full Editorial Broadsheet',
-    badge: 'Classic',
+    badge: 'Lifehacker Style',
     description:
-      'Complete multi-section magazine layout showcasing Trending Now, Featured Series, Deals & Spotlights.',
+      'Complete multi-section magazine layout showcasing Top Stories, Trending Now, Featured Series, Deals & Spotlights.',
     blocks: cloneDefaultBlocks(),
   },
 ];
@@ -671,9 +747,21 @@ export function createNewHomepageBlock(
 ): HomepageBlock {
   const suffix = Math.random().toString(36).slice(2, 7);
   const iconByCategory: Record<BlockTargetCategory, string> = {
-    'AI & Automation': 'smart_toy',
-    'Best Hosting in 2027': 'dns',
-    'Make Money & CPA Networks': 'payments',
+      'AI & Automation': 'smart_toy',
+      'Best Hosting in 2027': 'dns',
+      'Make Money & CPA Networks': 'payments',
+      'SaaS & Tech Reviews': 'reviews',
+      'Digital Marketing & SEO': 'campaign',
+      'Finance & Side Hustles': 'account_balance_wallet',
+      'Guides & How-Tos': 'auto_awesome',
+      'News & Trends': 'newspaper',
+      'Latest 2027 Guides': 'auto_awesome',
+      All: 'trending_up',
+    };
+    'Digital Marketing & SEO': 'campaign',
+    'Finance & Side Hustles': 'account_balance_wallet',
+    'Guides & How-Tos': 'auto_awesome',
+    'News & Trends': 'newspaper',
     'Latest 2027 Guides': 'auto_awesome',
     All: 'trending_up',
   };
