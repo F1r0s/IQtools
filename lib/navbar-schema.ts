@@ -39,6 +39,10 @@ export interface NavbarConfig {
   ctaLabel: string;
   ctaIcon: string;
   showSearchButton: boolean;
+  showMobileSearch: boolean;
+  showMobileTopics: boolean;
+  mobileCtaLabel: string;
+  mobileCtaHref: string;
   showTopicBar: boolean;
   rightTagline: string;
   meshStart: string;
@@ -123,6 +127,10 @@ export const DEFAULT_NAVBAR_CONFIG: NavbarConfig = {
   ctaLabel: '',
   ctaIcon: 'auto_awesome',
   showSearchButton: true,
+  showMobileSearch: true,
+  showMobileTopics: true,
+  mobileCtaLabel: 'Top Deals',
+  mobileCtaHref: '/#deals',
   showTopicBar: false,
   rightTagline: '',
   meshStart: '#3898EC',
@@ -269,6 +277,16 @@ export function sanitizeNavbarConfig(input: unknown): NavbarConfig | null {
     ctaLabel: '',
     ctaIcon: isSafeIcon(raw.ctaIcon, defaults.ctaIcon),
     showSearchButton: raw.showSearchButton !== false,
+    showMobileSearch: raw.showMobileSearch !== false,
+    showMobileTopics: raw.showMobileTopics !== false,
+    mobileCtaLabel:
+      typeof raw.mobileCtaLabel === 'string'
+        ? raw.mobileCtaLabel.trim().slice(0, 32)
+        : defaults.mobileCtaLabel,
+    mobileCtaHref:
+      typeof raw.mobileCtaHref === 'string' && raw.mobileCtaHref.trim()
+        ? raw.mobileCtaHref.trim().slice(0, 160)
+        : defaults.mobileCtaHref,
     showTopicBar: false,
     rightTagline: '',
     meshStart: isSafeHex(raw.meshStart, defaults.meshStart),

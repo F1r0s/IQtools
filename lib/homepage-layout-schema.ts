@@ -14,8 +14,14 @@ export type BlockLayoutTemplate =
   | 'deals-strip'
   | 'category-spotlight'
   | 'three-column-grid'
-  | 'benchmark-matrix'
-  | 'newsletter-banner';
+  | 'bento-grid'
+  | 'sidebar-feed'
+  | 'three-column-grid'
+    | 'bento-grid'
+    | 'sidebar-feed'
+    | 'compact-list'
+    | 'benchmark-matrix'
+    | 'newsletter-banner';
 
 export type BlockTargetCategory =
   | 'AI & Automation'
@@ -109,6 +115,48 @@ export const LAYOUT_PRESETS: {
     badge: 'Deals Grid',
     description:
       'Lifehacker-style affiliate deals & CPA offers strip with discount/payout badges and sponsored CTA buttons.',
+  },
+  {
+    id: 'sidebar-feed',
+    name: 'Tabbed Feed + Sticky Sidebar',
+    badge: '8+4 Sidebar',
+    description:
+      'Interactive category tabs on the left 8 columns paired with a sticky Top Picks & Quick Brief sidebar on the right.',
+  },
+  {
+    id: 'bento-grid',
+    name: 'Bento Magazine Grid',
+    badge: 'Bento 2+2',
+    description:
+      'Tall spotlight card on the left with 1 wide card and 2 crisp tiles on the right—modern, tight, and balanced.',
+  },
+  {
+    id: 'compact-list',
+    name: 'Compact 2-Column List',
+    badge: '2-Col Rows',
+    description:
+      'Clean 2×2 horizontal thumbnail rows for fast scanning without bloating page height.',
+  },
+  {
+    id: 'sidebar-feed',
+    name: 'Tabbed Feed + Sticky Sidebar',
+    badge: '8+4 Sidebar',
+    description:
+      'Interactive category tabs on the left 8 columns paired with a sticky Top Picks & Quick Brief sidebar on the right.',
+  },
+  {
+    id: 'bento-grid',
+    name: 'Bento Magazine Grid',
+    badge: 'Bento 2+2',
+    description:
+      'Tall spotlight card on the left with 1 wide card and 2 crisp tiles on the right—modern, tight, and balanced.',
+  },
+  {
+    id: 'compact-list',
+    name: 'Compact 2-Column List',
+    badge: '2-Col Rows',
+    description:
+      'Clean 2×2 horizontal thumbnail rows for fast scanning without bloating page height.',
   },
   {
     id: 'three-column-grid',
@@ -370,6 +418,246 @@ export const DEFAULT_HOMEPAGE_BLOCKS: HomepageBlock[] = [
   },
 ];
 
+export interface HomepageRecipe {
+  id: 'compact-sidebar' | 'bento-magazine' | 'full-broadsheet';
+  name: string;
+  badge: string;
+  description: string;
+  blocks: HomepageBlock[];
+}
+
+export const HOMEPAGE_RECIPES: HomepageRecipe[] = [
+  {
+    id: 'compact-sidebar',
+    name: 'Clean Blog + Sticky Sidebar',
+    badge: 'Recommended',
+    description:
+      'Half the scroll height: Hero + interactive Tabbed Feed with Sticky Sidebar + Deals + Newsletter.',
+    blocks: [
+      {
+        id: 'block-top-stories',
+        layout: 'top-stories-hero',
+        title: 'Top Stories',
+        subtitle: 'Latest',
+        category: 'Latest 2027 Guides',
+        icon: 'auto_awesome',
+        alignment: 'split',
+        spacing: 'standard',
+        visible: true,
+        anchor: 'top',
+        styles: {
+          headerBg: 'transparent',
+          containerBg: '#FFFFFF',
+          titleColor: '#0F172A',
+          bodyColor: '#475569',
+          accentColor: '#3898EC',
+        },
+      },
+      {
+        id: 'block-sidebar-feed',
+        layout: 'sidebar-feed',
+        title: 'Explore Guides by Topic',
+        subtitle: 'Top Picks & Highlights',
+        category: 'All',
+        icon: 'view_sidebar',
+        alignment: 'split',
+        spacing: 'standard',
+        visible: true,
+        anchor: 'explore',
+        styles: {
+          headerBg: 'transparent',
+          containerBg: '#FFFFFF',
+          titleColor: '#0F172A',
+          bodyColor: '#475569',
+          accentColor: '#3898EC',
+        },
+      },
+      {
+        id: 'block-deals',
+        layout: 'deals-strip',
+        title: 'Deals & Top Offers',
+        subtitle: 'Verified hosting promos, AI tool savings, and weekly CPA picks.',
+        category: 'All',
+        icon: 'local_offer',
+        alignment: 'split',
+        spacing: 'standard',
+        visible: true,
+        anchor: 'deals',
+        styles: {
+          headerBg: 'transparent',
+          containerBg: '#F7FBFE',
+          titleColor: '#0F172A',
+          bodyColor: '#475569',
+          accentColor: '#3898EC',
+        },
+      },
+      {
+        id: 'block-newsletter',
+        layout: 'newsletter-banner',
+        title: 'Get the IQTools Brief every week',
+        subtitle:
+          'Fresh AI automation blueprints, real hosting speed tests, and verified CPA payout reports.',
+        category: 'All',
+        icon: 'mail',
+        alignment: 'center',
+        spacing: 'standard',
+        visible: true,
+        anchor: 'newsletter',
+        styles: {
+          headerBg: MAN_CITY_SKY_GRADIENT,
+          containerBg: '#FFFFFF',
+          titleColor: '#FFFFFF',
+          bodyColor: '#F0F8FF',
+          accentColor: '#3898EC',
+        },
+      },
+    ],
+  },
+  {
+    id: 'bento-magazine',
+    name: 'Modern Bento Magazine',
+    badge: 'Balanced',
+    description:
+      'Top Stories + Asymmetric Bento Grid + Compact 2-Column List + Deals + Mission Box.',
+    blocks: [
+      {
+        id: 'block-top-stories',
+        layout: 'top-stories-hero',
+        title: 'Top Stories',
+        subtitle: 'Latest',
+        category: 'Latest 2027 Guides',
+        icon: 'auto_awesome',
+        alignment: 'split',
+        spacing: 'standard',
+        visible: true,
+        anchor: 'top',
+        styles: {
+          headerBg: 'transparent',
+          containerBg: '#FFFFFF',
+          titleColor: '#0F172A',
+          bodyColor: '#475569',
+          accentColor: '#3898EC',
+        },
+      },
+      {
+        id: 'block-bento-ai',
+        layout: 'bento-grid',
+        title: 'AI & Automation',
+        subtitle: 'Workflow engines, AI agents, and cost-per-run breakdowns.',
+        category: 'AI & Automation',
+        icon: 'smart_toy',
+        alignment: 'split',
+        spacing: 'standard',
+        visible: true,
+        anchor: 'ai-automation',
+        styles: {
+          headerBg: 'transparent',
+          containerBg: '#FFFFFF',
+          titleColor: '#0F172A',
+          bodyColor: '#475569',
+          accentColor: '#3898EC',
+        },
+      },
+      {
+        id: 'block-compact-hosting',
+        layout: 'compact-list',
+        title: 'Best Hosting',
+        subtitle: 'Speed tests, Core Web Vitals, and transparent renewal audits.',
+        category: 'Best Hosting in 2027',
+        icon: 'dns',
+        alignment: 'split',
+        spacing: 'standard',
+        visible: true,
+        anchor: 'hosting',
+        styles: {
+          headerBg: 'transparent',
+          containerBg: '#F7FBFE',
+          titleColor: '#0F172A',
+          bodyColor: '#475569',
+          accentColor: '#3898EC',
+        },
+      },
+      {
+        id: 'block-bento-cpa',
+        layout: 'bento-grid',
+        title: 'Make Money & CPA Networks',
+        subtitle: 'Weekly payout audits and recurring affiliate guides.',
+        category: 'Make Money & CPA Networks',
+        icon: 'payments',
+        alignment: 'split',
+        spacing: 'standard',
+        visible: true,
+        anchor: 'make-money',
+        styles: {
+          headerBg: 'transparent',
+          containerBg: '#FFFFFF',
+          titleColor: '#0F172A',
+          bodyColor: '#475569',
+          accentColor: '#3898EC',
+        },
+      },
+      {
+        id: 'block-mission',
+        layout: 'mission-split',
+        title: 'Our Mission',
+        subtitle: 'Our Editorial Desk',
+        category: 'All',
+        icon: 'verified',
+        alignment: 'left',
+        spacing: 'compact',
+        visible: true,
+        anchor: 'mission',
+        styles: {
+          headerBg: 'transparent',
+          containerBg: '#FFFFFF',
+          titleColor: '#0F172A',
+          bodyColor: '#475569',
+          accentColor: '#3898EC',
+        },
+      },
+      {
+        id: 'block-newsletter',
+        layout: 'newsletter-banner',
+        title: 'Get the IQTools Brief every week',
+        subtitle:
+          'Fresh AI automation blueprints, real hosting speed tests, and verified CPA payout reports.',
+        category: 'All',
+        icon: 'mail',
+        alignment: 'center',
+        spacing: 'standard',
+        visible: true,
+        anchor: 'newsletter',
+        styles: {
+          headerBg: MAN_CITY_SKY_GRADIENT,
+          containerBg: '#FFFFFF',
+          titleColor: '#FFFFFF',
+          bodyColor: '#F0F8FF',
+          accentColor: '#3898EC',
+        },
+      },
+    ],
+  },
+  {
+    id: 'full-broadsheet',
+    name: 'Full Editorial Broadsheet',
+    badge: 'Classic',
+    description:
+      'Complete multi-section magazine layout showcasing Trending Now, Featured Series, Deals & Spotlights.',
+    blocks: cloneDefaultBlocks(),
+  },
+];
+
+export function cloneRecipeBlocks(
+  recipeId: HomepageRecipe['id']
+): HomepageBlock[] {
+  const found =
+    HOMEPAGE_RECIPES.find((r) => r.id === recipeId) ?? HOMEPAGE_RECIPES[0];
+  return found.blocks.map((block) => ({
+    ...block,
+    styles: { ...block.styles },
+  }));
+}
+
 export function cloneDefaultBlocks(): HomepageBlock[] {
   return DEFAULT_HOMEPAGE_BLOCKS.map((block) => ({
     ...block,
@@ -496,6 +784,14 @@ const VALID_LAYOUTS = new Set<BlockLayoutTemplate>([
   'deals-strip',
   'category-spotlight',
   'three-column-grid',
+  'bento-grid',
+  'sidebar-feed',
+  'compact-list',
+  'benchmark-matrix',
+  'newsletter-banner',
+]);
+  'sidebar-feed',
+  'compact-list',
   'benchmark-matrix',
   'newsletter-banner',
 ]);
@@ -582,16 +878,31 @@ export function sanitizeHomepageBlocks(input: unknown): HomepageBlock[] | null {
         : undefined;
 
     const rawStyles = (raw.styles ?? {}) as Partial<BlockStyleConfig>;
+    const headerBg = isSafeCssColorOrGradient(rawStyles.headerBg)
+      ? rawStyles.headerBg.trim()
+      : 'transparent';
+    const containerBg = isSafeCssColorOrGradient(rawStyles.containerBg)
+      ? rawStyles.containerBg.trim()
+      : '#FFFFFF';
+    let titleColor = isSafeCssColorOrGradient(rawStyles.titleColor)
+      ? rawStyles.titleColor.trim()
+      : '#0F172A';
+
+    // Prevent invisible white text on light transparent headers
+    if (
+      headerBg === 'transparent' &&
+      layout !== 'newsletter-banner' &&
+      /^#(fff|ffffff)$/i.test(titleColor) &&
+      containerBg.toLowerCase() !== '#0f172a' &&
+      containerBg.toLowerCase() !== '#111827'
+    ) {
+      titleColor = '#0F172A';
+    }
+
     const styles: BlockStyleConfig = {
-      headerBg: isSafeCssColorOrGradient(rawStyles.headerBg)
-        ? rawStyles.headerBg.trim()
-        : 'transparent',
-      containerBg: isSafeCssColorOrGradient(rawStyles.containerBg)
-        ? rawStyles.containerBg.trim()
-        : '#FFFFFF',
-      titleColor: isSafeCssColorOrGradient(rawStyles.titleColor)
-        ? rawStyles.titleColor.trim()
-        : '#0F172A',
+      headerBg,
+      containerBg,
+      titleColor,
       bodyColor: isSafeCssColorOrGradient(rawStyles.bodyColor)
         ? rawStyles.bodyColor.trim()
         : '#475569',

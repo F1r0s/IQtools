@@ -30,6 +30,7 @@ import {
 import {
   DEFAULT_EDITORIAL_POSTS,
   LOCAL_POSTS_STORAGE_KEY,
+  POST_CATEGORIES,
   filterPostsByCategory,
   getArticleHref,
   getCategoryHref,
@@ -150,6 +151,7 @@ export default function DynamicHomepageRenderer({
   const [clientBlocks, setClientBlocks] = useState<HomepageBlock[] | null>(null);
   const [clientPosts, setClientPosts] = useState<EditorialPost[] | null>(null);
   const [deals, setDeals] = useState<DealOfferItem[]>(DEFAULT_2027_DEALS);
+  const [sidebarTab, setSidebarTab] = useState<string>('All');
 
   useEffect(() => {
     const syncDeals = () => setDeals(loadStoredDeals());
@@ -505,9 +507,16 @@ export default function DynamicHomepageRenderer({
   ) => {
     const isTransparent = block.styles.headerBg === 'transparent';
     const isCentered = block.alignment === 'center';
+    const darkContainer = isDarkColor(block.styles.containerBg);
+    const resolvedTitleColor =
+      isTransparent &&
+      !darkContainer &&
+      /^#(fff|ffffff)$/i.test(block.styles.titleColor.trim())
+        ? '#0F172A'
+        : block.styles.titleColor;
     const iconColor = isTransparent
       ? block.styles.accentColor
-      : block.styles.titleColor;
+      : resolvedTitleColor;
     const iconKey = `block-icon:${block.id}`;
     const isIconSelected = isPreview && selectedElementKey === iconKey;
 
@@ -578,7 +587,7 @@ export default function DynamicHomepageRenderer({
               block,
               field,
               fallbackLabel || block.title,
-              block.styles.titleColor,
+              resolvedTitleColor,
               ''
             )}
           </h2>
@@ -1002,7 +1011,7 @@ export default function DynamicHomepageRenderer({
     );
   };
 
-  // LAYOUT 5: CATEGORY SPOTLIGHT
+  // LAYOUT 5: CATEGORY SPOTLIGHT (Balanced 1 Big + 4 Compact Rows)
   const renderCategorySpotlight = (
     block: HomepageBlock,
     shownIds: Set<string>
@@ -1010,7 +1019,14 @@ export default function DynamicHomepageRenderer({
     const feed = filterPostsByCategory(effectivePosts, block.category);
     const picked = pickDistinctPosts(feed, 5, shownIds, 1);
     const leadStory = picked[0] ?? DEFAULT_EDITORIAL_POSTS[0];
-    const sideStories = picked.slice(1, 5);
+    let sideStories = picked.slice(1, 5);
+    if (sideStories.length < 4) {
+      const usedIds = new Set([leadStory.id, ...sideStories.map((s) => s.id)]);
+      const extras = effectivePosts
+        .filter((p) => p.status === 'published' && !usedIds.has(p.id))
+        .slice(0, 4 - sideStories.length);
+      sideStories = [...sideStories, ...extras];
+    }
     const dark = isDarkColor(block.styles.containerBg);
     const primaryText = dark ? '#F8FAFC' : '#0F172A';
     const dividerClass = dark ? 'divide-slate-700' : 'divide-stone-rule';
@@ -1448,6 +1464,436 @@ export default function DynamicHomepageRenderer({
   void siteConfig;
   void lead;
 
+  // LAYOUT 10: TABBED FEED + STICKY SIDEBAR (8+4 Classic Blog)
+  const renderSidebarFeed = (
+    block: HomepageBlock,
+    shownIds: Set<string>
+  ) => {
+    const activeTab =
+      block.category !== 'All' && block.category !== 'Latest 2027 Guides'
+        ? block.category
+        : sidebarTab;
+    const pool = filterPostsByCategory(effectivePosts, activeTab);
+    const feedItems = pickDistinctPosts(pool, 6, shownIds, 2);
+    const topDeals = deals.filter((d) => d.enabled).slice(0, 3);
+    const dark = isDarkColor(block.styles.containerBg);
+    const primaryText = dark ? '#F8FAFC' : '#0F172A';
+    const cardBg = dark ? '#1E293B' : '#FFFFFF';
+    const borderClass = dark ? 'border-slate-700' : 'border-stone-rule';
+    const dividerClass = dark ? 'divide-slate-700' : 'divide-stone-rule';
+
+    return (
+      <>
+        {renderSectionDivider(block, 'SEE MORE', '/latest')}
+
+        <div className="grid grid-cols-1 gap-8 @lg:grid-cols-12">
+          {/* Left 8 Cols: Interactive Category Tabs + Clean Feed */}
+          <div className="@lg:col-span-8">
+            <div className="mb-5 flex flex-wrap items-center gap-1.5">
+              {['All', ...POST_CATEGORIES].map((cat) => {
+                const isActive = activeTab === cat;
+                const displayCat = cat
+                  .replace(' in 2027', '')
+                  .replace(' Networks', '');
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setSidebarTab(cat)}
+                    style={
+                      isActive
+                        ? {
+                            backgroundColor: block.styles.accentColor,
+                            borderColor: block.styles.accentColor,
+                            color: '#FFFFFF',
+                          }
+                        : undefined
+                    }
+                    className={`border px-3 py-1 text-xs font-semibold transition-colors ${
+                      isActive
+                        ? ''
+                        : `${borderClass} bg-white text-ink-muted hover:text-ink`
+                    }`}
+                  >
+                    {displayCat}
+                  </button>
+                );
+              })}
+            </div>
+
+            <div className={`divide-y ${dividerClass}`}>
+              {feedItems.map((item) => (
+                <article
+                  key={item.id}
+                  className="group flex flex-col gap-4 py-5 first:pt-1 @sm:flex-row @sm:items-start"
+                >
+                  {renderEditablePhoto(
+                    item,
+                    'aspect-[16/10] w-full shrink-0 @sm:h-[118px] @sm:w-[190px]',
+                    true
+                  )}
+                  <div className="min-w-0 flex-1 space-y-1.5">
+                    {renderCategoryTag(item, block.styles.accentColor)}
+                    <h3 className="text-base font-bold leading-snug @md:text-lg">
+                      {renderEditablePostText(
+                        item,
+                        'title',
+                        primaryText,
+                        'transition-opacity duration-150 group-hover:opacity-80',
+                        true
+                      )}
+                    </h3>
+                    <p className="line-clamp-2 text-xs leading-relaxed">
+                      {renderEditablePostText(
+                        item,
+                        'excerpt',
+                        block.styles.bodyColor,
+                        ''
+                      )}
+                    </p>
+                    <div
+                      className="flex items-center gap-2 text-[11px]"
+                      style={{ color: block.styles.bodyColor }}
+                    >
+                      {renderEditablePostText(
+                        item,
+                        'author',
+                        block.styles.bodyColor,
+                        'font-medium'
+                      )}
+                      <span aria-hidden="true">·</span>
+                      <span>{item.readTime}</span>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+
+          {/* Right 4 Cols: Sticky Sidebar (Top Picks + Editorial Box) */}
+          <aside className="@lg:col-span-4">
+            <div className="space-y-5 @lg:sticky @lg:top-24">
+              <div
+                className={`border ${borderClass} p-5`}
+                style={{ backgroundColor: cardBg }}
+              >
+                <div
+                  className="mb-3.5 flex items-center justify-between border-b-2 pb-2"
+                  style={{ borderColor: block.styles.accentColor }}
+                >
+                  <span
+                    className="text-xs font-bold uppercase tracking-wider"
+                    style={{ color: primaryText }}
+                  >
+                    {block.subtitle || 'Top Picks'}
+                  </span>
+                  <Link
+                    {...renderLinkProps('/evaluations')}
+                    className="text-[11px] font-bold uppercase hover:underline"
+                    style={{ color: block.styles.accentColor }}
+                  >
+                    View all
+                  </Link>
+                </div>
+
+                <div className={`divide-y ${dividerClass}`}>
+                  {topDeals.map((deal) => {
+                    const ext =
+                      deal.href.startsWith('https://') ||
+                      deal.href.startsWith('http://');
+                    return (
+                      <div key={deal.id} className="space-y-1.5 py-3.5 first:pt-1 last:pb-0">
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider"
+                            style={{ color: block.styles.accentColor }}
+                          >
+                            <MaterialIcon name={deal.icon} size={13} />
+                            <span>{deal.badge}</span>
+                          </span>
+                          <span
+                            className="font-mono text-xs font-bold"
+                            style={{ color: block.styles.accentColor }}
+                          >
+                            {deal.priceOrPayout}
+                          </span>
+                        </div>
+                        <div
+                          className="text-sm font-bold"
+                          style={{ color: primaryText }}
+                        >
+                          {deal.title}
+                        </div>
+                        <p
+                          className="text-xs leading-relaxed"
+                          style={{ color: block.styles.bodyColor }}
+                        >
+                          {deal.summary}
+                        </p>
+                        {ext && !isPreview ? (
+                          <a
+                            href={deal.href}
+                            target="_blank"
+                            rel="sponsored noopener noreferrer"
+                            className="inline-flex items-center gap-1 pt-1 text-xs font-bold hover:underline"
+                            style={{ color: block.styles.accentColor }}
+                          >
+                            <span>{deal.ctaLabel}</span>
+                            <ArrowUpRight className="h-3.5 w-3.5" />
+                          </a>
+                        ) : (
+                          <Link
+                            {...renderLinkProps(deal.href)}
+                            className="inline-flex items-center gap-1 pt-1 text-xs font-bold hover:underline"
+                            style={{ color: block.styles.accentColor }}
+                          >
+                            <span>{deal.ctaLabel}</span>
+                            <ArrowUpRight className="h-3.5 w-3.5" />
+                          </Link>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div
+                className={`border ${borderClass} p-5`}
+                style={{
+                  backgroundColor: dark ? '#1E293B' : '#F4F9FD',
+                }}
+              >
+                <div
+                  className="text-xs font-bold uppercase tracking-wider"
+                  style={{ color: primaryText }}
+                >
+                  Independent Testing
+                </div>
+                <p
+                  className="mt-1.5 text-xs leading-relaxed"
+                  style={{ color: block.styles.bodyColor }}
+                >
+                  Every automation stack, web host, and CPA network is audited on
+                  live accounts without paid placement.
+                </p>
+                <Link
+                  {...renderLinkProps('/methodology')}
+                  className="mt-2.5 inline-block text-xs font-bold hover:underline"
+                  style={{ color: block.styles.accentColor }}
+                >
+                  Our Testing Methodology →
+                </Link>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </>
+    );
+  };
+
+  // LAYOUT 11: ASYMMETRIC BENTO MAGAZINE GRID (2+2 Balanced)
+  const renderBentoGrid = (
+    block: HomepageBlock,
+    shownIds: Set<string>
+  ) => {
+    const pool = filterPostsByCategory(effectivePosts, block.category);
+    const items = pickDistinctPosts(pool, 4, shownIds, 2);
+    const heroCard = items[0] ?? DEFAULT_EDITORIAL_POSTS[0];
+    const wideCard = items[1] ?? DEFAULT_EDITORIAL_POSTS[1];
+    const tileCards = items.slice(2, 4);
+    const dark = isDarkColor(block.styles.containerBg);
+    const cardBg = dark ? '#1E293B' : '#FFFFFF';
+    const borderClass = dark ? 'border-slate-700' : 'border-stone-rule';
+    const primaryText = dark ? '#F8FAFC' : '#0F172A';
+
+    return (
+      <>
+        {renderSectionDivider(block, 'SEE MORE', getCategoryHref(block.category))}
+        <div className="grid grid-cols-1 gap-5 @lg:grid-cols-12">
+          {/* Left 6 Cols: Tall Spotlight Card */}
+          <article
+            className={`group flex flex-col justify-between overflow-hidden border ${borderClass} transition-transform duration-200 hover:-translate-y-0.5 @lg:col-span-6`}
+            style={{ backgroundColor: cardBg }}
+          >
+            {renderEditablePhoto(heroCard, 'aspect-[16/10] w-full')}
+            <div className="flex flex-1 flex-col justify-between space-y-3 p-5">
+              <div className="space-y-2">
+                {renderCategoryTag(heroCard, block.styles.accentColor)}
+                <h3 className="text-xl font-bold leading-snug">
+                  {renderEditablePostText(
+                    heroCard,
+                    'title',
+                    primaryText,
+                    'transition-opacity duration-150 group-hover:opacity-80',
+                    true
+                  )}
+                </h3>
+                <p className="text-xs leading-relaxed @sm:text-sm">
+                  {renderEditablePostText(
+                    heroCard,
+                    'excerpt',
+                    block.styles.bodyColor,
+                    ''
+                  )}
+                </p>
+              </div>
+              <div
+                className="flex items-center justify-between border-t pt-3 text-[11px]"
+                style={{
+                  borderColor: dark ? '#334155' : '#E2E8F0',
+                  color: block.styles.bodyColor,
+                }}
+              >
+                {renderEditablePostText(
+                  heroCard,
+                  'author',
+                  block.styles.bodyColor,
+                  'font-medium'
+                )}
+                <span className="font-mono">{heroCard.readTime}</span>
+              </div>
+            </div>
+          </article>
+
+          {/* Right 6 Cols: 1 Wide Horizontal Card + 2 Crisp Tiles */}
+          <div className="flex flex-col gap-5 @lg:col-span-6">
+            <article
+              className={`group grid grid-cols-1 overflow-hidden border ${borderClass} transition-transform duration-200 hover:-translate-y-0.5 @sm:grid-cols-12`}
+              style={{ backgroundColor: cardBg }}
+            >
+              <div className="@sm:col-span-5">
+                {renderEditablePhoto(
+                  wideCard,
+                  'h-full min-h-[150px] w-full',
+                  true
+                )}
+              </div>
+              <div className="flex flex-col justify-between space-y-2 p-4 @sm:col-span-7">
+                <div className="space-y-1.5">
+                  {renderCategoryTag(wideCard, block.styles.accentColor)}
+                  <h4 className="text-base font-bold leading-snug">
+                    {renderEditablePostText(
+                      wideCard,
+                      'title',
+                      primaryText,
+                      'transition-opacity duration-150 group-hover:opacity-80',
+                      true
+                    )}
+                  </h4>
+                  <p className="line-clamp-2 text-xs leading-relaxed">
+                    {renderEditablePostText(
+                      wideCard,
+                      'excerpt',
+                      block.styles.bodyColor,
+                      ''
+                    )}
+                  </p>
+                </div>
+                <div
+                  className="text-[11px]"
+                  style={{ color: block.styles.bodyColor }}
+                >
+                  {wideCard.readTime}
+                </div>
+              </div>
+            </article>
+
+            <div className="grid flex-1 grid-cols-1 gap-5 @sm:grid-cols-2">
+              {tileCards.map((tile) => (
+                <article
+                  key={tile.id}
+                  className={`group flex flex-col overflow-hidden border ${borderClass} transition-transform duration-200 hover:-translate-y-0.5`}
+                  style={{ backgroundColor: cardBg }}
+                >
+                  {renderEditablePhoto(tile, 'aspect-[16/9] w-full', true)}
+                  <div className="flex flex-1 flex-col justify-between space-y-2 p-4">
+                    <div className="space-y-1">
+                      {renderCategoryTag(tile, block.styles.accentColor)}
+                      <h4 className="text-sm font-bold leading-snug">
+                        {renderEditablePostText(
+                          tile,
+                          'title',
+                          primaryText,
+                          'transition-opacity duration-150 group-hover:opacity-80',
+                          true
+                        )}
+                      </h4>
+                    </div>
+                    <div
+                      className="text-[10px]"
+                      style={{ color: block.styles.bodyColor }}
+                    >
+                      {tile.author} · {tile.readTime}
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        </div>
+      </>
+    );
+  };
+
+  // LAYOUT 12: COMPACT 2-COLUMN HORIZONTAL LIST (Tight & Scannable)
+  const renderCompactList = (
+    block: HomepageBlock,
+    shownIds: Set<string>
+  ) => {
+    const pool = filterPostsByCategory(effectivePosts, block.category);
+    const items = pickDistinctPosts(pool, 4, shownIds, 2);
+    const dark = isDarkColor(block.styles.containerBg);
+    const cardBg = dark ? '#1E293B' : '#FFFFFF';
+    const borderClass = dark ? 'border-slate-700' : 'border-stone-rule';
+    const primaryText = dark ? '#F8FAFC' : '#0F172A';
+
+    return (
+      <>
+        {renderSectionDivider(block, 'SEE MORE', getCategoryHref(block.category))}
+        <div className="grid grid-cols-1 gap-4 @md:grid-cols-2">
+          {items.map((item) => (
+            <article
+              key={item.id}
+              className={`group flex items-start gap-4 border ${borderClass} p-3.5 transition-colors duration-150 hover:border-sky-jersey`}
+              style={{ backgroundColor: cardBg }}
+            >
+              {renderEditablePhoto(
+                item,
+                'h-[84px] w-[124px] shrink-0',
+                true
+              )}
+              <div className="min-w-0 flex-1 space-y-1">
+                {renderCategoryTag(item, block.styles.accentColor)}
+                <h3 className="text-sm font-bold leading-snug">
+                  {renderEditablePostText(
+                    item,
+                    'title',
+                    primaryText,
+                    'transition-opacity duration-150 group-hover:opacity-80',
+                    true
+                  )}
+                </h3>
+                <div
+                  className="flex items-center gap-2 text-[11px]"
+                  style={{ color: block.styles.bodyColor }}
+                >
+                  {renderEditablePostText(
+                    item,
+                    'author',
+                    block.styles.bodyColor,
+                    ''
+                  )}
+                  <span aria-hidden="true">·</span>
+                  <span>{item.readTime}</span>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+      </>
+    );
+  };
+
   return (
     <div className="@container bg-white">
 
@@ -1505,6 +1951,12 @@ export default function DynamicHomepageRenderer({
                   renderCategorySpotlight(block, shownIds)}
                 {block.layout === 'three-column-grid' &&
                   renderThreeColumnGrid(block, shownIds)}
+                {block.layout === 'sidebar-feed' &&
+                  renderSidebarFeed(block, shownIds)}
+                {block.layout === 'bento-grid' &&
+                  renderBentoGrid(block, shownIds)}
+                {block.layout === 'compact-list' &&
+                  renderCompactList(block, shownIds)}
                 {block.layout === 'deals-strip' && renderDealsStrip(block)}
                 {block.layout === 'benchmark-matrix' &&
                   renderBenchmarkMatrix(block)}

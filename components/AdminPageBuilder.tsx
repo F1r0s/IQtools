@@ -33,6 +33,10 @@ import {
   Upload,
 } from 'lucide-react';
 import DynamicHomepageRenderer from '@/components/DynamicHomepageRenderer';
+import {
+  RecipeBlueprintPicker,
+  SectionLayoutBlueprintGrid,
+} from '@/components/LayoutBlueprintCards';
 import MaterialIcon from '@/components/MaterialIcon';
 import SecondaryPagePreview from '@/components/SecondaryPagePreview';
 import SiteHeader from '@/components/SiteHeader';
@@ -49,6 +53,7 @@ import {
   LOCAL_LAYOUT_STORAGE_KEY,
   STYLE_THEME_PRESETS,
   cloneDefaultBlocks,
+  cloneRecipeBlocks,
   createNewHomepageBlock,
   type BlockAlignment,
   type BlockLayoutTemplate,
@@ -56,6 +61,7 @@ import {
   type BlockStyleConfig,
   type BlockTargetCategory,
   type HomepageBlock,
+  type HomepageRecipe,
 } from '@/lib/homepage-layout-schema';
 import { readAndCompressImageFile } from '@/lib/image-upload';
 import {
@@ -214,6 +220,7 @@ export default function AdminPageBuilder({
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [device, setDevice] = useState<PreviewDevice>('desktop');
   const [showAddMenu, setShowAddMenu] = useState(false);
+  const [showRecipes, setShowRecipes] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showJson, setShowJson] = useState(false);
   const [uploadBusy, setUploadBusy] = useState(false);
@@ -337,11 +344,24 @@ export default function AdminPageBuilder({
     }
   }
 
+  function handleApplyRecipe(recipeId: HomepageRecipe['id']) {
+    pushUndoSnapshot(blocks);
+    const nextBlocks = cloneRecipeBlocks(recipeId);
+    setBlocks(nextBlocks);
+    setSelectedBlockId(nextBlocks[0]?.id ?? null);
+    setActivePage('home');
+    setShowRecipes(false);
+    setHasUnsavedChanges(true);
+    setStatusMessage(
+      'Applied page layout preset! Click Publish to save or Undo to revert.'
+    );
+  }
+
   function handleAddBlock(layout: BlockLayoutTemplate) {
     const defaultCategory: BlockTargetCategory =
-      layout === 'three-column-grid'
+      layout === 'three-column-grid' || layout === 'compact-list'
         ? 'Best Hosting in 2027'
-        : layout === 'category-spotlight'
+        : layout === 'category-spotlight' || layout === 'bento-grid'
           ? 'Make Money & CPA Networks'
           : layout === 'top-stories-hero'
             ? 'Latest 2027 Guides'
@@ -1421,6 +1441,39 @@ export default function AdminPageBuilder({
             {/* VIEW 1: Clean Plain-English Page Structure List */}
             {panelView === 'overview' && (
               <div className="divide-y divide-stone-rule">
+                {/* 1-Click Whole Homepage Organization Recipes */}
+                {activePage === 'home' && (
+                  <div className="bg-sky-soft/45 p-3">
+                    <button
+                      type="button"
+                      onClick={() => setShowRecipes((prev) => !prev)}
+                      className="flex w-full items-center justify-between gap-2 border border-sky-border/60 bg-white px-3 py-2 text-left transition-colors hover:border-forest"
+                    >
+                      <div>
+                        <div className="text-xs font-bold text-forest">
+                          1-Click Page Layout Recipes
+                        </div>
+                        <div className="text-[10px] text-ink-muted">
+                          Switch between Compact Sidebar, Bento, or Broadsheet
+                        </div>
+                      </div>
+                      <ChevronRight
+                        className={`h-4 w-4 text-forest transition-transform ${
+                          showRecipes ? 'rotate-90' : ''
+                        }`}
+                      />
+                    </button>
+
+                    {showRecipes && (
+                      <div className="mt-2.5">
+                        <RecipeBlueprintPicker
+                          onSelectRecipe={handleApplyRecipe}
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {/* Top Navbar Card */}
                 <button
                   type="button"
@@ -1537,31 +1590,23 @@ export default function AdminPageBuilder({
             {/* VIEW 3: Single Section Settings */}
             {panelView === 'block' && selectedBlock && (
               <div className="space-y-4 p-4">
-                <div className="space-y-1.5">
-                  <label htmlFor="pb-layout" className="block text-xs font-bold text-ink">
-                    Section Layout
-                  </label>
-                  <select
-                    id="pb-layout"
+                <div className="space-y-2">
+                  <span className="block text-xs font-bold text-ink">
+                    Choose Visual Section Layout
+                  </span>
+                  <SectionLayoutBlueprintGrid
                     value={selectedBlock.layout}
-                    onChange={(e) =>
+                    onChange={(nextLayout) =>
                       updateBlock(
                         selectedBlock.id,
                         (b) => ({
                           ...b,
-                          layout: e.target.value as BlockLayoutTemplate,
+                          layout: nextLayout,
                         }),
                         true
                       )
                     }
-                    className="w-full border border-stone-rule bg-white px-2.5 py-2 text-xs font-medium text-ink"
-                  >
-                    {LAYOUT_PRESETS.map((preset) => (
-                      <option key={preset.id} value={preset.id}>
-                        {preset.name}
-                      </option>
-                    ))}
-                  </select>
+                  />
                 </div>
 
                 <div className="space-y-2.5 border-t border-stone-rule pt-3">
@@ -2234,6 +2279,104 @@ export default function AdminPageBuilder({
                       ))}
                     </div>
                   )}
+                </div>
+
+                {/* Search Bar & Top-Right Mobile Dropdown Controls */}
+                <div className="space-y-2.5 border-t border-stone-rule pt-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold text-ink">
+                      Search &amp; Mobile Dropdown
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setDevice('mobile')}
+                      className="text-[10px] font-bold text-forest hover:underline"
+                    >
+                      Preview Mobile
+                    </button>
+                  </div>
+
+                  <label className="flex items-center gap-2 text-[11px] text-ink">
+                    <input
+                      type="checkbox"
+                      checked={activeNavbar.showSearchButton !== false}
+                      onChange={(e) =>
+                        updateNavbar((n) => ({
+                          ...n,
+                          showSearchButton: e.target.checked,
+                        }))
+                      }
+                      className="h-3.5 w-3.5 accent-forest"
+                    />
+                    <span>Show search bar button in navbar</span>
+                  </label>
+
+                  <label className="flex items-center gap-2 text-[11px] text-ink">
+                    <input
+                      type="checkbox"
+                      checked={activeNavbar.showMobileSearch !== false}
+                      onChange={(e) =>
+                        updateNavbar((n) => ({
+                          ...n,
+                          showMobileSearch: e.target.checked,
+                        }))
+                      }
+                      className="h-3.5 w-3.5 accent-forest"
+                    />
+                    <span>Live search bar in mobile menu</span>
+                  </label>
+
+                  <label className="flex items-center gap-2 text-[11px] text-ink">
+                    <input
+                      type="checkbox"
+                      checked={activeNavbar.showMobileTopics !== false}
+                      onChange={(e) =>
+                        updateNavbar((n) => ({
+                          ...n,
+                          showMobileTopics: e.target.checked,
+                        }))
+                      }
+                      className="h-3.5 w-3.5 accent-forest"
+                    />
+                    <span>Show topic shortcuts in mobile menu</span>
+                  </label>
+
+                  <div className="grid grid-cols-2 gap-1.5 pt-1">
+                    <div className="space-y-1">
+                      <label className="block text-[10px] font-semibold text-ink-muted">
+                        Mobile Highlight Button
+                      </label>
+                      <input
+                        type="text"
+                        value={activeNavbar.mobileCtaLabel}
+                        onChange={(e) =>
+                          updateNavbar((n) => ({
+                            ...n,
+                            mobileCtaLabel: e.target.value,
+                          }))
+                        }
+                        placeholder="Top Deals (or leave empty)"
+                        className="w-full border border-stone-rule px-2 py-1 text-[11px] text-ink"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <label className="block text-[10px] font-semibold text-ink-muted">
+                        Button Link
+                      </label>
+                      <input
+                        type="text"
+                        value={activeNavbar.mobileCtaHref}
+                        onChange={(e) =>
+                          updateNavbar((n) => ({
+                            ...n,
+                            mobileCtaHref: e.target.value,
+                          }))
+                        }
+                        placeholder="/#deals"
+                        className="w-full border border-stone-rule px-2 py-1 font-mono text-[10px] text-ink-muted"
+                      />
+                    </div>
+                  </div>
                 </div>
               </div>
             )}
