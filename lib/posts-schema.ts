@@ -54,10 +54,9 @@ export interface EditorialPost {
   author: string;
   date: string;
   readTime: string;
-    href: string;
-    imageUrl: string;
-    imageAlt?: string;
-    badge?: string;
+  href: string;
+  imageUrl: string;
+  imageAlt?: string;
   badge?: string;
   icon?: string;
   iconColor?: string;
