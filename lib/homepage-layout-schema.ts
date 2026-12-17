@@ -790,11 +790,6 @@ const VALID_LAYOUTS = new Set<BlockLayoutTemplate>([
   'benchmark-matrix',
   'newsletter-banner',
 ]);
-  'sidebar-feed',
-  'compact-list',
-  'benchmark-matrix',
-  'newsletter-banner',
-]);
 
 const LEGACY_LAYOUT_MAP: Record<string, BlockLayoutTemplate> = {
   'editorial-hero': 'top-stories-hero',
