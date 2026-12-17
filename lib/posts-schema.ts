@@ -54,9 +54,10 @@ export interface EditorialPost {
   author: string;
   date: string;
   readTime: string;
-  href: string;
-  imageUrl: string;
-  imageAlt?: string;
+    href: string;
+    imageUrl: string;
+    imageAlt?: string;
+    badge?: string;
   badge?: string;
   icon?: string;
   iconColor?: string;
@@ -1011,13 +1012,18 @@ export function sanitizePosts(input: unknown): EditorialPost[] | null {
           : '7 min read',
       href: `/article?slug=${encodeURIComponent(slug)}`,
       imageUrl:
-        typeof raw.imageUrl === 'string' &&
-        (raw.imageUrl.startsWith('https://') ||
-          raw.imageUrl.startsWith('http://') ||
-          raw.imageUrl.startsWith('/') ||
-          raw.imageUrl.startsWith('data:image/'))
-          ? raw.imageUrl.trim()
-          : fallback?.imageUrl || `https://picsum.photos/seed/${id}/800/500`,
+              typeof raw.imageUrl === 'string' &&
+              (raw.imageUrl.startsWith('https://') ||
+                raw.imageUrl.startsWith('http://') ||
+                raw.imageUrl.startsWith('/') ||
+                raw.imageUrl.startsWith('data:image/'))
+                ? raw.imageUrl.trim()
+                : fallback?.imageUrl || `https://picsum.photos/seed/${id}/800/500`,
+            imageAlt:
+              typeof raw.imageAlt === 'string' && raw.imageAlt.trim().length > 0
+                ? raw.imageAlt.trim().slice(0, 160)
+                : fallback?.imageAlt,
+            badge:
       imageAlt:
         typeof raw.imageAlt === 'string' && raw.imageAlt.trim().length > 0
           ? raw.imageAlt.trim().slice(0, 160)

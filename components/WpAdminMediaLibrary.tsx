@@ -6,9 +6,11 @@ import {
   CloudUpload,
   Copy,
   Download,
+  Eye,
   ImagePlus,
   Link2,
   Pencil,
+  RefreshCw,
   Search,
   Trash2,
   Upload,
@@ -20,12 +22,19 @@ import {
   saveGitHubRepoSettings,
   type GitHubRepoSettings,
 } from '@/lib/github-publish';
-import { readAndOptimizeImageWithMeta } from '@/lib/image-upload';
+import {
+  encodeDataUrlWithCanvas,
+  readAndOptimizeImageWithMeta,
+  type ImageOutputFormat,
+} from '@/lib/image-upload';
 import {
   MEDIA_UPDATED_EVENT,
   addMediaItem,
   deleteMediaItem,
+  estimateDataUrlKb,
+  inferExtFromDataUrl,
   loadStoredMedia,
+  saveStoredMedia,
   syncUploadedPostImagesToMedia,
   toSeoImageFilename,
   updateMediaItem,
@@ -46,15 +55,17 @@ export default function WpAdminMediaLibrary({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const [items, setItems] = useState<MediaLibraryItem[]>([]);
+  const [uploadFormat, setUploadFormat] = useState<ImageOutputFormat>('webp');
   const [searchQuery, setSearchQuery] = useState('');
   const [urlInput, setUrlInput] = useState('');
   const [urlNameInput, setUrlNameInput] = useState('');
   const [dragActive, setDragActive] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [convertingId, setConvertingId] = useState<string | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [previewItem, setPreviewItem] = useState<MediaLibraryItem | null>(null);
 
-  // GitHub /public/media/ push state (token kept in memory only)
   const [showGithubSync, setShowGithubSync] = useState(false);
   const [ghSettings, setGhSettings] = useState<GitHubRepoSettings>(() =>
     loadGitHubRepoSettings()
@@ -86,7 +97,12 @@ export default function WpAdminMediaLibrary({
       let addedCount = 0;
       let latestList = loadStoredMedia();
       for (const file of fileArray) {
-        const optimized = await readAndOptimizeImageWithMeta(file, 1200, 0.84);
+        const optimized = await readAndOptimizeImageWithMeta(
+          file,
+          1200,
+          0.84,
+          uploadFormat
+        );
         const cleanName = file.name.replace(/\.[^/.]+$/, '') || 'Uploaded Photo';
         const seoFilename = toSeoImageFilename(cleanName, optimized.mimeType);
         latestList = addMediaItem(cleanName, optimized.dataUrl, {
@@ -99,7 +115,9 @@ export default function WpAdminMediaLibrary({
       }
       setItems(latestList);
       setNotice(
-        `Converted & saved ${addedCount} WebP image${addedCount === 1 ? '' : 's'}! Rename the SEO filename & Alt Text on any card below.`
+        `Converted & saved ${addedCount} ${uploadFormat.toUpperCase()} image${
+          addedCount === 1 ? '' : 's'
+        }. Download into public/media/ or Push to GitHub for a live URL.`
       );
     } catch (err) {
       setError(
@@ -108,6 +126,58 @@ export default function WpAdminMediaLibrary({
     } finally {
       setUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  }
+
+  async function handleConvertFormat(
+    item: MediaLibraryItem,
+    targetFormat: ImageOutputFormat
+  ) {
+    if (!item.dataUrl.startsWith('data:image/')) return;
+    setConvertingId(item.id);
+    setError(null);
+    setNotice(null);
+
+    try {
+      const converted = await encodeDataUrlWithCanvas(
+        item.dataUrl,
+        targetFormat,
+        1200,
+        0.84
+      );
+      const nextSeoFilename = toSeoImageFilename(
+        item.seoFilename,
+        converted.mimeType
+      );
+      const nextKb = estimateDataUrlKb(converted.dataUrl);
+
+      const nextList = loadStoredMedia().map((entry) =>
+        entry.id === item.id
+          ? {
+              ...entry,
+              dataUrl: converted.dataUrl,
+              seoFilename: nextSeoFilename,
+              sizeKb: nextKb,
+              width: converted.width || entry.width,
+              height: converted.height || entry.height,
+              publicPath: undefined,
+            }
+          : entry
+      );
+      saveStoredMedia(nextList);
+      setItems(nextList);
+
+      if (previewItem?.id === item.id) {
+        setPreviewItem(nextList.find((e) => e.id === item.id) ?? null);
+      }
+
+      setNotice(
+        `Converted to ${targetFormat.toUpperCase()} (${nextSeoFilename} · ${nextKb} KB).`
+      );
+    } catch {
+      setError('Unable to convert this image format.');
+    } finally {
+      setConvertingId(null);
     }
   }
 
@@ -134,20 +204,34 @@ export default function WpAdminMediaLibrary({
     const next = deleteMediaItem(id);
     setItems(next);
     if (editingId === id) setEditingId(null);
+    if (previewItem?.id === id) setPreviewItem(null);
     setNotice('Removed image from Media Library.');
   }
 
-  async function handleCopy(item: MediaLibraryItem) {
+  async function handleCopyCleanUrl(item: MediaLibraryItem) {
+    const isExternal =
+      item.dataUrl.startsWith('https://') || item.dataUrl.startsWith('http://');
+    const cleanTarget = item.publicPath
+      ? item.publicPath
+      : isExternal
+        ? item.dataUrl
+        : `/media/${item.seoFilename}`;
+
     try {
-      await navigator.clipboard.writeText(item.publicPath || item.dataUrl);
+      await navigator.clipboard.writeText(cleanTarget);
       setCopiedId(item.id);
       setTimeout(() => setCopiedId(null), 1800);
+      if (!item.publicPath && !isExternal) {
+        setNotice(
+          `Copied clean path "${cleanTarget}". Click Download (↓) into public/media/ or Push to GitHub so this URL works live.`
+        );
+      }
     } catch {
-      // Ignore clipboard permission errors
+      // Ignore clipboard errors
     }
   }
 
-  function handleDownloadWebp(item: MediaLibraryItem) {
+  function handleDownloadFile(item: MediaLibraryItem) {
     const link = document.createElement('a');
     link.href = item.dataUrl;
     link.download = item.seoFilename || `${item.id}.webp`;
@@ -181,6 +265,9 @@ export default function WpAdminMediaLibrary({
     if (res.ok) {
       const updated = updateMediaItem(item.id, { publicPath: res.publicPath });
       setItems(updated);
+      if (previewItem?.id === item.id) {
+        setPreviewItem(updated.find((e) => e.id === item.id) ?? null);
+      }
       setNotice(
         `Pushed ${item.seoFilename} to GitHub (${res.commitSha})! Live SEO URL: ${res.publicPath}`
       );
@@ -203,7 +290,7 @@ export default function WpAdminMediaLibrary({
 
   return (
     <div className="space-y-4">
-      {/* Man City Sky-Blue Gradient Media Header */}
+      {/* Man City Sky-Blue Gradient Header with WebP / JPEG Format Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-3 bg-sky-jersey-gradient px-5 py-4 text-white">
         <div className="space-y-0.5">
           <div className="flex items-center gap-2">
@@ -215,12 +302,35 @@ export default function WpAdminMediaLibrary({
             </h2>
           </div>
           <p className="text-xs text-white/90">
-            {items.length} asset{items.length === 1 ? '' : 's'} · Auto-WebP ·{' '}
+            {items.length} asset{items.length === 1 ? '' : 's'} ·{' '}
             {totalKb > 0 ? `~${totalKb} KB` : 'External URLs'}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          {/* Upload Format Toggle (WebP or JPEG) */}
+          <div
+            role="group"
+            aria-label="Upload image format"
+            className="inline-flex rounded-full border border-white/50 bg-white/15 p-0.5 text-[11px] font-bold"
+          >
+            {(['webp', 'jpeg'] as const).map((fmt) => {
+              const active = uploadFormat === fmt;
+              return (
+                <button
+                  key={fmt}
+                  type="button"
+                  onClick={() => setUploadFormat(fmt)}
+                  className={`rounded-full px-3 py-1 uppercase transition-colors ${
+                    active ? 'bg-white text-forest' : 'text-white hover:bg-white/15'
+                  }`}
+                >
+                  {fmt}
+                </button>
+              );
+            })}
+          </div>
+
           <button
             type="button"
             onClick={() => setShowGithubSync((prev) => !prev)}
@@ -247,7 +357,11 @@ export default function WpAdminMediaLibrary({
             className="inline-flex items-center gap-1.5 rounded-full border border-white/60 bg-white/25 px-4 py-2 text-xs font-bold text-white backdrop-blur-sm transition-colors hover:bg-white/35 disabled:opacity-60"
           >
             <Upload className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>{uploading ? 'Converting WebP...' : 'Upload Photos'}</span>
+            <span>
+              {uploading
+                ? `Converting ${uploadFormat.toUpperCase()}...`
+                : `Upload as ${uploadFormat.toUpperCase()}`}
+            </span>
           </button>
         </div>
       </div>
@@ -257,9 +371,9 @@ export default function WpAdminMediaLibrary({
         <div className="space-y-3 border border-sky-border/50 bg-sky-soft/45 p-4">
           <div className="flex items-center justify-between">
             <div className="text-xs font-bold text-ink">
-              Push Images Directly to GitHub{' '}
-              <code className="font-mono text-forest">/public/media/</code> (Real
-              Google-Indexable URLs on Cloudflare Pages)
+              Optional: Push Images to GitHub{' '}
+              <code className="font-mono text-forest">/public/media/</code> (or
+              just click Download ↓ and drop into your project folder)
             </div>
             <button
               type="button"
@@ -331,7 +445,7 @@ export default function WpAdminMediaLibrary({
         </div>
       )}
 
-      {/* Drag & Drop Upload Zone + Quick URL Form */}
+      {/* Drag & Drop Upload Zone + Quick External URL Form */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <div
           onDragOver={(e) => {
@@ -353,13 +467,13 @@ export default function WpAdminMediaLibrary({
         >
           <Upload className="h-6 w-6 text-forest" aria-hidden="true" />
           <div className="text-xs font-bold text-ink">
-            Drag &amp; drop PNG, JPG, or WebP images — auto-converted to fast
-            WebP
+            Drag &amp; drop PNG, JPG, or WebP — saving as{' '}
+            <span className="text-forest">{uploadFormat.toUpperCase()}</span>
           </div>
           <div className="text-[11px] text-ink-muted">
-            Tip: Rename files with descriptive hyphens (e.g.,{' '}
-            <code>ogads-approval-guide.webp</code>) and add natural Alt Text for
-            Google Images SEO.
+            To get a clean SEO URL without GitHub, click Download (↓) and place
+            the file inside <code>public/media/</code> or upload to Cloudflare R2
+            / Cloudinary and paste its URL on the right.
           </div>
         </div>
 
@@ -369,20 +483,20 @@ export default function WpAdminMediaLibrary({
         >
           <div className="flex items-center gap-1.5 text-xs font-bold text-ink">
             <Link2 className="h-3.5 w-3.5 text-forest" aria-hidden="true" />
-            <span>Save Image by URL</span>
+            <span>Save External Image URL (No GitHub Needed)</span>
           </div>
           <input
             type="text"
             value={urlNameInput}
             onChange={(e) => setUrlNameInput(e.target.value)}
-            placeholder="SEO Label (e.g., Cloudways Speed Benchmark)"
+            placeholder="SEO Label (e.g., Cloudways Speed Chart)"
             className="w-full border border-stone-rule px-2.5 py-1.5 text-xs text-ink"
           />
           <input
             type="url"
             value={urlInput}
             onChange={(e) => setUrlInput(e.target.value)}
-            placeholder="https://example.com/image.webp"
+            placeholder="https://cdn.yoursite.com/image.webp"
             className="w-full border border-stone-rule px-2.5 py-1.5 font-mono text-[11px] text-ink"
             required
           />
@@ -426,23 +540,45 @@ export default function WpAdminMediaLibrary({
             const isEditing = editingId === item.id;
             const altLen = item.altText.trim().length;
             const altOptimal = altLen >= 30 && altLen <= 140;
+            const currentExt = inferExtFromDataUrl(item.dataUrl);
+            const isExternal =
+              item.dataUrl.startsWith('https://') ||
+              item.dataUrl.startsWith('http://');
+            const isLiveUrl = Boolean(item.publicPath || isExternal);
+            const oppositeFormat: ImageOutputFormat =
+              currentExt === 'jpg' ? 'webp' : 'jpeg';
 
             return (
               <div
                 key={item.id}
                 className="flex flex-col overflow-hidden border border-stone-rule bg-white transition-colors hover:border-sky-jersey"
               >
-                <div className="relative aspect-[16/10] w-full overflow-hidden bg-sky-soft/40">
+                <div className="group/img relative aspect-[16/10] w-full overflow-hidden bg-sky-soft/40">
                   <img
                     src={item.dataUrl}
                     alt={item.altText || item.name}
                     className="h-full w-full object-cover"
                   />
-                  {item.publicPath && (
-                    <span className="absolute left-2 top-2 rounded-full bg-emerald-600/95 px-2.5 py-0.5 font-mono text-[10px] font-bold text-white shadow-xs">
-                      SEO URL Live
-                    </span>
-                  )}
+
+                  {/* Clear Status Badge: Live SEO URL vs Browser Draft */}
+                  <span
+                    className={`absolute left-2 top-2 rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold text-white shadow-xs ${
+                      isLiveUrl ? 'bg-emerald-600/95' : 'bg-slate-800/85'
+                    }`}
+                  >
+                    {isLiveUrl ? 'Live SEO URL' : `Draft · ${currentExt.toUpperCase()}`}
+                  </span>
+
+                  {/* Clean Preview Button */}
+                  <button
+                    type="button"
+                    onClick={() => setPreviewItem(item)}
+                    title="Preview full image & clean URL"
+                    className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-full bg-white/95 px-2.5 py-1 text-[10px] font-bold text-ink shadow-sm transition-opacity hover:bg-white"
+                  >
+                    <Eye className="h-3 w-3 text-forest" />
+                    <span>Preview</span>
+                  </button>
                 </div>
 
                 <div className="flex flex-1 flex-col justify-between space-y-3 p-3.5">
@@ -466,7 +602,7 @@ export default function WpAdminMediaLibrary({
 
                       <div className="space-y-1">
                         <label className="block text-[10px] font-bold text-ink">
-                          SEO Filename (hyphenated .webp)
+                          SEO Filename (hyphenated)
                         </label>
                         <input
                           type="text"
@@ -481,7 +617,10 @@ export default function WpAdminMediaLibrary({
                           onBlur={(e) =>
                             setItems(
                               updateMediaItem(item.id, {
-                                seoFilename: toSeoImageFilename(e.target.value),
+                                seoFilename: toSeoImageFilename(
+                                  e.target.value,
+                                  currentExt
+                                ),
                               })
                             )
                           }
@@ -521,7 +660,9 @@ export default function WpAdminMediaLibrary({
                         type="button"
                         onClick={() => {
                           setEditingId(null);
-                          setNotice(`Saved SEO metadata for ${item.seoFilename}.`);
+                          setNotice(
+                            `Saved SEO metadata for ${item.seoFilename}.`
+                          );
                         }}
                         className="w-full bg-sky-jersey-gradient py-1.5 text-xs font-bold text-white"
                       >
@@ -536,7 +677,7 @@ export default function WpAdminMediaLibrary({
                             {item.name}
                           </div>
                           <div className="truncate font-mono text-[10px] font-semibold text-forest">
-                            {item.publicPath || item.seoFilename}
+                            {item.publicPath || `/media/${item.seoFilename}`}
                           </div>
                         </div>
                         <button
@@ -581,7 +722,7 @@ export default function WpAdminMediaLibrary({
                       <>
                         <button
                           type="button"
-                          onClick={() => handleCopy(item)}
+                          onClick={() => handleCopyCleanUrl(item)}
                           className="inline-flex flex-1 items-center justify-center gap-1 border border-stone-rule bg-white px-2 py-1.5 text-[11px] font-semibold text-ink hover:border-forest hover:text-forest"
                         >
                           {copiedId === item.id ? (
@@ -592,7 +733,7 @@ export default function WpAdminMediaLibrary({
                           ) : (
                             <>
                               <Copy className="h-3 w-3" />
-                              <span>Copy URL</span>
+                              <span>{isLiveUrl ? 'Copy URL' : 'Copy Path'}</span>
                             </>
                           )}
                         </button>
@@ -601,8 +742,27 @@ export default function WpAdminMediaLibrary({
                           <>
                             <button
                               type="button"
+                              disabled={convertingId === item.id}
+                              title={`Convert image to ${oppositeFormat.toUpperCase()}`}
+                              onClick={() =>
+                                handleConvertFormat(item, oppositeFormat)
+                              }
+                              className="inline-flex items-center gap-1 border border-stone-rule bg-limestone px-2 py-1.5 text-[10px] font-bold uppercase text-ink hover:border-forest hover:text-forest disabled:opacity-50"
+                            >
+                              <RefreshCw
+                                className={`h-3 w-3 ${
+                                  convertingId === item.id ? 'animate-spin' : ''
+                                }`}
+                              />
+                              <span>
+                                {oppositeFormat === 'jpeg' ? 'JPG' : 'WEBP'}
+                              </span>
+                            </button>
+
+                            <button
+                              type="button"
                               disabled={pushingId === item.id}
-                              title="Upload to GitHub /public/media/ for Google Image indexing"
+                              title="Push to GitHub /public/media/ for live SEO URL"
                               onClick={() => handlePushImageToGitHub(item)}
                               className="inline-flex items-center gap-1 border border-sky-border bg-sky-soft px-2 py-1.5 text-[11px] font-bold text-forest hover:bg-sky-jersey hover:text-white disabled:opacity-60"
                             >
@@ -614,8 +774,8 @@ export default function WpAdminMediaLibrary({
 
                             <button
                               type="button"
-                              title="Download renamed .webp file"
-                              onClick={() => handleDownloadWebp(item)}
+                              title={`Download ${item.seoFilename}`}
+                              onClick={() => handleDownloadFile(item)}
                               className="flex h-7 w-7 shrink-0 items-center justify-center border border-stone-rule bg-white text-ink-muted hover:border-forest hover:text-forest"
                             >
                               <Download className="h-3.5 w-3.5" />
@@ -638,6 +798,96 @@ export default function WpAdminMediaLibrary({
               </div>
             );
           })}
+        </div>
+      )}
+
+      {/* Clean Lightbox Image Preview Modal (Never Shows Raw Base64 Code) */}
+      {previewItem && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-ink/60 p-4 backdrop-blur-[2px]"
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPreviewItem(null);
+          }}
+        >
+          <div className="w-full max-w-2xl overflow-hidden border border-stone-rule bg-white shadow-2xl">
+            <div className="flex items-center justify-between bg-sky-jersey-gradient px-5 py-3 text-white">
+              <div className="min-w-0">
+                <div className="truncate text-sm font-bold">
+                  {previewItem.seoFilename}
+                </div>
+                <div className="truncate font-mono text-[11px] text-white/90">
+                  {previewItem.publicPath || `/media/${previewItem.seoFilename}`}
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewItem(null)}
+                aria-label="Close preview"
+                className="flex h-7 w-7 items-center justify-center rounded-full bg-white/20 text-white hover:bg-white/30"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="bg-[#0F172A] p-4">
+              <img
+                src={previewItem.dataUrl}
+                alt={previewItem.altText || previewItem.name}
+                className="mx-auto max-h-[60vh] w-auto object-contain"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 border-t border-stone-rule bg-limestone/60 px-5 py-3 text-xs">
+              <div className="space-y-0.5">
+                <div className="font-semibold text-ink">
+                  Alt: {previewItem.altText || 'Missing alt text'}
+                </div>
+                <div className="font-mono text-[11px] text-ink-muted">
+                  {previewItem.width && previewItem.height
+                    ? `${previewItem.width}×${previewItem.height} · `
+                    : ''}
+                  {previewItem.sizeKb > 0
+                    ? `${previewItem.sizeKb} KB`
+                    : 'External URL'}
+                </div>
+              </div>
+
+              {previewItem.dataUrl.startsWith('data:image/') && (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleConvertFormat(
+                        previewItem,
+                        inferExtFromDataUrl(previewItem.dataUrl) === 'jpg'
+                          ? 'webp'
+                          : 'jpeg'
+                      )
+                    }
+                    className="inline-flex items-center gap-1 border border-stone-rule bg-white px-3 py-1.5 text-xs font-bold text-ink hover:border-forest"
+                  >
+                    <RefreshCw className="h-3.5 w-3.5" />
+                    <span>
+                      Convert to{' '}
+                      {inferExtFromDataUrl(previewItem.dataUrl) === 'jpg'
+                        ? 'WebP'
+                        : 'JPEG'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDownloadFile(previewItem)}
+                    className="inline-flex items-center gap-1 bg-sky-jersey-gradient px-3.5 py-1.5 text-xs font-bold text-white hover:opacity-95"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    <span>Download</span>
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       )}
     </div>

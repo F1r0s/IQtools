@@ -432,15 +432,15 @@ function ArticleReaderView({
         </header>
 
         {/* Stable, Non-Clickable Featured Hero Photo */}
-        <figure className="mt-7 overflow-hidden border border-stone-rule bg-sky-soft">
-          <div className="aspect-[16/9] max-h-[500px] w-full overflow-hidden">
-            <img
-              src={post.imageUrl}
-              alt={post.imageAlt || post.title}
-              className="h-full w-full object-cover"
-            />
-          </div>
-        </figure>
+                <figure className="mt-7 overflow-hidden border border-stone-rule bg-sky-soft">
+                  <div className="aspect-[16/9] max-h-[500px] w-full overflow-hidden">
+                    <img
+                      src={post.imageUrl}
+                      alt={post.imageAlt || post.title}
+                      className="h-full w-full object-cover"
+                    />
+                  </div>
+                </figure>
 
         {/* 2-Column Reading Layout */}
         <div className="mt-9 grid grid-cols-1 gap-9 @lg:grid-cols-12">
