@@ -737,13 +737,6 @@ export function createNewHomepageBlock(
       'Latest 2027 Guides': 'auto_awesome',
       All: 'trending_up',
     };
-    'Digital Marketing & SEO': 'campaign',
-    'Finance & Side Hustles': 'account_balance_wallet',
-    'Guides & How-Tos': 'auto_awesome',
-    'News & Trends': 'newspaper',
-    'Latest 2027 Guides': 'auto_awesome',
-    All: 'trending_up',
-  };
 
   const isNewsletter = layout === 'newsletter-banner';
 

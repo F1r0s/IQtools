@@ -153,9 +153,7 @@ export const CATEGORY_HUBS: CategoryHubMeta[] = [
       icon: 'account_balance_wallet',
     },
     {
-      slug: 'guides',
-      {
-          slug: 'saas-reviews',
+      slug: 'saas-reviews',
           category: 'SaaS & Tech Reviews',
           title: 'SaaS & Tech Reviews',
           description:
@@ -223,27 +221,11 @@ export const CATEGORY_HUBS: CategoryHubMeta[] = [
         if (lower.includes('news') || lower.includes('trend')) {
           return '/category/news-trends';
         }
-        if (lower.includes('guide') || lower.includes('how')) {
-          return '/category/guides';
-        }
-        return '/category/ai-automation';
-      }
-      return '/category/saas-reviews';
-    }
-    if (lower.includes('marketing') || lower.includes('seo')) {
-      return '/category/digital-marketing';
-    }
-    if (lower.includes('finance') || lower.includes('hustle')) {
-      return '/category/finance-side-hustles';
-    }
-    if (lower.includes('news') || lower.includes('trend')) {
-      return '/category/news-trends';
-    }
-    if (lower.includes('guide') || lower.includes('how')) {
-      return '/category/guides';
-    }
-    return '/category/ai-automation';
+  if (lower.includes('guide') || lower.includes('how')) {
+    return '/category/guides';
   }
+  return '/category/ai-automation';
+}
 
 export function getArticleHref(
   post: Pick<EditorialPost, 'id' | 'slug'>
@@ -809,11 +791,6 @@ export function createEmptyPost(
       'Finance & Side Hustles': 'SIDE HUSTLES',
       'News & Trends': 'NEWS',
     };
-    'SaaS & Tech Reviews': 'SAAS REVIEW',
-    'Digital Marketing & SEO': 'MARKETING & SEO',
-    'Finance & Side Hustles': 'SIDE HUSTLES',
-    'News & Trends': 'NEWS',
-  };
 
   const excerpt =
     'Write a crisp 1–2 sentence summary highlighting real pricing, speed benchmarks, or verified payout takeaways.';
