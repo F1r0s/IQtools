@@ -16,24 +16,15 @@ export type BlockLayoutTemplate =
   | 'three-column-grid'
   | 'bento-grid'
   | 'sidebar-feed'
-  | 'three-column-grid'
-    | 'bento-grid'
-    | 'sidebar-feed'
-    | 'compact-list'
-    | 'benchmark-matrix'
-    | 'newsletter-banner';
+  | 'compact-list'
+  | 'benchmark-matrix'
+  | 'newsletter-banner';
 
 export type BlockTargetCategory =
   | 'AI & Automation'
   | 'Best Hosting in 2027'
   | 'Make Money & CPA Networks'
   | 'SaaS & Tech Reviews'
-  | 'Digital Marketing & SEO'
-  | 'Finance & Side Hustles'
-  | 'Guides & How-Tos'
-  | 'News & Trends'
-  | 'Latest 2027 Guides'
-  | 'All';
   | 'Digital Marketing & SEO'
   | 'Finance & Side Hustles'
   | 'Guides & How-Tos'
@@ -77,18 +68,6 @@ export const CATEGORY_OPTIONS: BlockTargetCategory[] = [
   'Best Hosting in 2027',
   'Make Money & CPA Networks',
   'SaaS & Tech Reviews',
-  'Digital Marketing & SEO',
-  'Finance & Side Hustles',
-  'Guides & How-Tos',
-  'News & Trends',
-  'Latest 2027 Guides',
-];
-  'Digital Marketing & SEO',
-  'Finance & Side Hustles',
-  'Guides & How-Tos',
-  'News & Trends',
-  'Latest 2027 Guides',
-];
   'Digital Marketing & SEO',
   'Finance & Side Hustles',
   'Guides & How-Tos',

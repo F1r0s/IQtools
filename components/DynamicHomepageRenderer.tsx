@@ -119,14 +119,6 @@ function getCategoryIconName(category: string): string {
   if (lower.includes('news') || lower.includes('trend')) return 'newspaper';
   return 'auto_awesome';
 }
-  if (lower.includes('saas') || lower.includes('review')) return 'reviews';
-  if (lower.includes('marketing') || lower.includes('seo')) return 'campaign';
-  if (lower.includes('finance') || lower.includes('hustle')) {
-    return 'account_balance_wallet';
-  }
-  if (lower.includes('news') || lower.includes('trend')) return 'newspaper';
-  return 'auto_awesome';
-}
 
 function pickDistinctPosts(
   pool: EditorialPost[],

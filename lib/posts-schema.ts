@@ -7,10 +7,6 @@ export type PostCategory =
   | 'Digital Marketing & SEO'
   | 'Finance & Side Hustles'
   | 'News & Trends';
-  | 'SaaS & Tech Reviews'
-  | 'Digital Marketing & SEO'
-  | 'Finance & Side Hustles'
-  | 'News & Trends';
 
 export interface ArticleFaqItem {
   question: string;
@@ -81,12 +77,6 @@ export const POST_CATEGORIES: PostCategory[] = [
   'AI & Automation',
   'Best Hosting in 2027',
   'Make Money & CPA Networks',
-  'SaaS & Tech Reviews',
-  'Digital Marketing & SEO',
-  'Finance & Side Hustles',
-  'Guides & How-Tos',
-  'News & Trends',
-];
   'SaaS & Tech Reviews',
   'Digital Marketing & SEO',
   'Finance & Side Hustles',

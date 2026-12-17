@@ -243,16 +243,8 @@ export default function AdminPageBuilder({
   }, [initialBlocks]);
 
   const activeNavbar = navbarConfig ?? localNavbar;
-    const selectedBlock =
-      blocks.find((b) => b.id === selectedBlockId) ?? blocks[0] ?? null;
-
-    const currentLayoutSig = blocks.map((b) => b.layout).join(',');
-    const activeRecipeId =
-      HOMEPAGE_RECIPES.find(
-        (r) => r.blocks.map((b) => b.layout).join(',') === currentLayoutSig
-      )?.id ?? null;
-
-    function pushUndoSnapshot(snapshot: HomepageBlock[]) {
+  const selectedBlock =
+    blocks.find((b) => b.id === selectedBlockId) ?? blocks[0] ?? null;
 
   const currentLayoutSig = blocks.map((b) => b.layout).join(',');
   const activeRecipeId =
